@@ -41,12 +41,13 @@
     this.theme = "gold";    // 金框配色主题：gold | ice | rose | green
   }
 
-  /* 主题色板：金框渐变色随树主题变化（保持金属质感） */
+  /* 主题色板：统一为原版星愿圣诞的香槟金相框（#c9aa69 系）
+   * 三棵树同一配色，纸底同样是原版奶油白 #e8e1cf */
   var THEMES = {
-    gold:  { hi:"#fbe9b1", mid:"#d9ae52", dark:"#7c5718", core:"#f0d17c", edge:"#b98c33", deep:"#5c3f10", line:"#4a320c", shi:"rgba(255,244,200,.9)", shi2:"rgba(190,140,50,.18)", inn:"#1f1305", paper:"#f7efdb" },
-    ice:   { hi:"#cfe6fa", mid:"#8db8da", dark:"#3d6f92", core:"#a8cde9", edge:"#5f93b8", deep:"#274a68", line:"#1a3550", shi:"rgba(210,236,255,.95)", shi2:"rgba(90,150,195,.22)", inn:"#0b1d2b", paper:"#eef5fb" },
-    rose:  { hi:"#f9c8d6", mid:"#e294ab", dark:"#8a3f55", core:"#eda7bc", edge:"#c96f88", deep:"#5c2636", line:"#3f1a25", shi:"rgba(255,214,228,.95)", shi2:"rgba(200,105,135,.24)", inn:"#1f0d14", paper:"#fbeff2" },
-    green:  { hi:"#e8d9a0", mid:"#c2a35a", dark:"#6e521c", core:"#dcc07c", edge:"#a58134", deep:"#4d370f", line:"#33250a", shi:"rgba(240,220,170,.9)", shi2:"rgba(160,120,45,.2)", inn:"#160f04", paper:"#f2ead6" }
+    gold:  { hi:"#e4cc94", mid:"#c9aa69", dark:"#8a6c35", core:"#d8b878", edge:"#a88a50", deep:"#5c4620", line:"#3f341a", shi:"rgba(255,240,205,.9)", shi2:"rgba(170,130,70,.2)", inn:"#201709", paper:"#e8e1cf" },
+    ice:   { hi:"#e4cc94", mid:"#c9aa69", dark:"#8a6c35", core:"#d8b878", edge:"#a88a50", deep:"#5c4620", line:"#3f341a", shi:"rgba(255,240,205,.9)", shi2:"rgba(170,130,70,.2)", inn:"#201709", paper:"#e8e1cf" },
+    rose:  { hi:"#e4cc94", mid:"#c9aa69", dark:"#8a6c35", core:"#d8b878", edge:"#a88a50", deep:"#5c4620", line:"#3f341a", shi:"rgba(255,240,205,.9)", shi2:"rgba(170,130,70,.2)", inn:"#201709", paper:"#e8e1cf" },
+    green: { hi:"#e4cc94", mid:"#c9aa69", dark:"#8a6c35", core:"#d8b878", edge:"#a88a50", deep:"#5c4620", line:"#3f341a", shi:"rgba(255,240,205,.9)", shi2:"rgba(170,130,70,.2)", inn:"#201709", paper:"#e8e1cf" }
   };
 
   PhotoLayer.prototype = {
@@ -205,15 +206,17 @@
       ctx.fillStyle = P.inn;
       ctx.fillRect(pl, pt, pw, ph);
 
-      /* 5) 奶油白底 + 照片 cover */
+      /* 5) 奶油白纸底 + 照片（contain：四周留纸底边，还原原版效果） */
       ctx.fillStyle = P.paper;
       ctx.fillRect(pl + 2, pt + 2, pw - 4, ph - 4);
       if (img) {
-        var coverW = pw - 4, coverH = ph - 4;
+        /* 纸底区域内留出照片边距，露出奶油白纸边 */
+        var padX = (pw - 4) * .12, padY = (ph - 4) * .12;
+        var coverW = pw - 4 - padX * 2, coverH = ph - 4 - padY * 2;
         var iw = img.width || 1, ih = img.height || 1;
-        var scale = Math.max(coverW / iw, coverH / ih);
+        var scale = Math.min(coverW / iw, coverH / ih);   /* contain 缩放进纸底 */
         var dw = iw * scale, dh = ih * scale;
-        ctx.drawImage(img, pl + 2 + (coverW - dw) / 2, pt + 2 + (coverH - dh) / 2, dw, dh);
+        ctx.drawImage(img, pl + 2 + (pw - 4 - dw) / 2, pt + 2 + (ph - 4 - dh) / 2, dw, dh);
       }
 
       /* 6) 玻璃反光斜带 */
