@@ -226,7 +226,7 @@
   <!-- 音乐面板 -->
   <aside class="panel" id="music-panel" aria-label="圣诞音乐">
     <div class="panel-heading"><span>圣诞音乐</span><button id="close-music" aria-label="收起音乐面板">×</button></div>
-    <div class="music-cover"><span style="font-size:26px">♪</span><strong id="music-title">Last Christmas</strong><small>TAYLOR SWIFT</small></div>
+    <div class="music-cover"><span style="font-size:26px">♪</span><strong id="music-title">Last Christmas</strong><small id="music-subtitle">TAYLOR SWIFT</small></div>
     <div class="music-progress"><i id="music-bar"></i></div>
     <div class="music-controls">
       <button id="music-prev" aria-label="上一首" title="上一首">⏮</button>
@@ -333,38 +333,102 @@
     });
   }
 
-  /* ── 音乐系统：本地 Last Christmas 循环，支持上一首/下一首 ── */
+  /* ═══════════ 音乐系统：双曲目播放列表 ═══════════
+   * 曲目0《Last Christmas》= 本地 mp3
+   * 曲目1《铃儿响叮当》  = Web Audio 实时合成（零音频文件）
+   */
   var audio = new Audio('./music/taylor-swift-last-christmas.mp3');
   audio.loop = false;
-  var playlist = ['Last Christmas'];
+  var SONGS = [
+    { name: 'Last Christmas', sub: 'TAYLOR SWIFT', file: 'taylor-swift-last-christmas.mp3', synth: false },
+    { name: '铃儿响叮当', sub: 'Jingle Bells · 合成器', file: null, synth: true }
+  ];
   var cur = 0, playing = false;
+  var jingle = null;        /* 合成器实例（懒创建）*/
+  var jingleTimer = 0;
   var bar = document.getElementById('music-bar');
   var timeEl = document.getElementById('music-time');
   var playBtn = document.getElementById('music-play');
-  audio.addEventListener('timeupdate', function(){
-    if (audio.duration) bar.style.width = (audio.currentTime/audio.duration*100) + '%';
+  var titleEl = document.getElementById('music-title');
+  var subEl = document.getElementById('music-subtitle');
+
+  audio.addEventListener('timeupdate', function () {
+    if (cur !== 0) return;
+    if (audio.duration) bar.style.width = (audio.currentTime / audio.duration * 100) + '%';
     timeEl.textContent = fmt(audio.currentTime) + ' / ' + fmt(audio.duration);
     if (audio.currentTime >= audio.duration - .25) next(true);
   });
   function fmt(s){ if(!isFinite(s)) return '0:00'; var m = Math.floor(s/60), ss = Math.floor(s%60); return m + ':' + (ss<10?'0':'') + ss; }
-  function render(){ playBtn.textContent = playing ? '⏸' : '▶'; soundBtn.classList.toggle('playing', playing); }
+  function render(){
+    playBtn.textContent = playing ? '⏸' : '▶';
+    soundBtn.classList.toggle('playing', playing);
+    bar.style.width = '0%';
+    timeEl.textContent = '0:00 / 0:00';
+    titleEl.textContent = SONGS[cur].name;
+    subEl.textContent = SONGS[cur].sub;
+    document.getElementById('music-status').textContent = playing ? (SONGS[cur].synth ? '实时合成 · 循环播放' : '本地音频 · 循环播放') : '仅在本机保存与播放';
+  }
   function toggle(){
-    if (playing){ audio.pause(); playing = false; }
-    else { audio.play().catch(function(){ showToast('需要点击页面后音乐才会开始'); }); playing = true; }
+    if (playing){ stopCurrent(); playing = false; }
+    else { playFrom(cur); }
     render();
   }
+  function stopCurrent(){
+    if (SONGS[cur].synth) { if (jingle) jingle.stop(); }
+    else { audio.pause(); }
+  }
   function next(loopBack){
-    var n = (cur+1) % playlist.length;
+    if (SONGS[cur].synth && jingle) jingle.stop();
+    else audio.pause();
+    var n = (cur + 1) % SONGS.length;
     if (!loopBack && n === 0) n = 0;
-    cur = n; playFrom(cur);
+    cur = n;
+    playFrom(cur);
+    render();
   }
   function prev(){
-    cur = (cur - 1 + playlist.length) % playlist.length; playFrom(cur);
+    if (SONGS[cur].synth && jingle) jingle.stop();
+    else audio.pause();
+    cur = (cur - 1 + SONGS.length) % SONGS.length;
+    playFrom(cur);
+    render();
   }
   function playFrom(i){
-    audio.src = './music/' + (i === 0 ? 'taylor-swift-last-christmas.mp3' : 'taylor-swift-last-christmas.mp3');
-    audio.play().catch(function(){});
-    playing = true; render();
+    if (SONGS[i].synth) {
+      audio.pause();
+      var runJingle = function () {
+        jingle.start();
+        playing = true;
+        jingleTimer = setInterval(function () {
+          if (!jingle) return;
+          var t = Math.min(jingle.getTime(), jingle.duration);
+          bar.style.width = (t / jingle.duration * 100) + '%';
+          timeEl.textContent = fmt(t) + ' / ' + fmt(jingle.duration);
+        }, 200);
+      };
+      if (jingle) { runJingle(); }
+      else {
+        if (typeof window.XmasJingle === 'undefined') {
+          var s = document.createElement('script');
+          s.src = './music-jingle.js';
+          s.onload = function () {
+            window.XmasJingle.create({ volume: 0.9 }).then(function (j) { jingle = j; runJingle(); })
+              .catch(function () { showToast('音乐合成暂不可用'); playing = false; render(); });
+          };
+          document.head.appendChild(s);
+        } else {
+          window.XmasJingle.create({ volume: 0.9 }).then(function (j) { jingle = j; runJingle(); })
+            .catch(function () { showToast('音乐合成暂不可用'); playing = false; render(); });
+        }
+      }
+    } else {
+      if (jingleTimer) { clearInterval(jingleTimer); jingleTimer = 0; }
+      if (jingle) jingle.stop();
+      audio.src = './music/taylor-swift-last-christmas.mp3';
+      audio.play().catch(function(){});
+      playing = true;
+    }
+    render();
   }
   playBtn.addEventListener('click', toggle);
   document.getElementById('music-prev').addEventListener('click', prev);
