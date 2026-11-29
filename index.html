@@ -74,6 +74,32 @@
     <dialog class="guide-dialog" id="guide-dialog"><button class="dialog-close" id="close-guide" aria-label="关闭玩法说明">×</button><span class="dialog-star">✦</span><h2>一点手势，一场圣诞魔法</h2><p>打开摄像头，伸出手掌；手势保持一小会儿即可识别。</p><div class="guide-steps"><div><span>✊</span><h3>握紧拳头</h3><p>散落的星光重新聚成圣诞树。</p></div><div><span>✋</span><h3>张开手掌</h3><p>让圣诞树化作满天星河。</p></div><div><span>🤏</span><h3>捏合手指</h3><p>食指移到照片上，亮框后轻轻捏合即可打开。</p></div></div><p class="guide-alternative">张开手掌移动，可以转动视角；两手拉开放大、靠拢缩小。查看照片时，张掌左右轻挥可切换，握拳关闭。也可以拖动旋转、滚轮缩放，按空格切换聚散，H 隐藏界面。</p><p class="local-note">手势只在本机识别。选择的照片会公开保存在 GitHub，并自动显示给所有访客。</p><button class="primary-button" id="guide-done">去许个愿吧</button></dialog>
     <dialog class="photo-dialog" id="photo-dialog"><button class="dialog-close" id="close-photo" aria-label="关闭照片">×</button><div class="photo-view"><img id="focused-photo" alt="圣诞回忆" /><span id="focused-caption"></span></div><div class="photo-navigation"><button id="previous-photo" aria-label="上一张照片">←</button><span id="photo-position"></span><button id="next-photo" aria-label="下一张照片">→</button></div><button id="remove-photo" class="remove-photo" hidden>摘下这张照片</button><p id="photo-sharing-note" hidden></p><p>此刻，就是最好的礼物。</p></dialog>
     <div id="loading-screen"><span class="loading-star">✦</span><span>正在收集冬夜的星光</span><div class="loading-line"></div></div>
+    <script>
+      /* 看门狗：模块脚本若被网络拦截，加载层会永远不消失、界面看起来「点了没反应」。
+         这里在 12s / 26s 各提示一次，避免用户对着黑屏干等。 */
+      (function () {
+        var t0 = Date.now();
+        function tick() {
+          var ls = document.getElementById('loading-screen');
+          if (!ls || ls.classList.contains('loaded')) return;
+          var t = Date.now() - t0;
+          if (t > 26000) {
+            ls.innerHTML =
+              '<span class="loading-star">\u2726</span>' +
+              '<span>3D 场景没能加载，可能是网络被拦截</span>' +
+              '<div class="loading-line"></div>' +
+              '<span style="font-size:13px;opacity:.6;margin-top:.6rem">请刷新页面，或换一个网络再试</span>';
+            return;
+          }
+          if (t > 12000) {
+            var s = ls.querySelector('span:nth-child(2)');
+            if (s) s.textContent = '网络较慢，星光还在路上…';
+          }
+          setTimeout(tick, 1200);
+        }
+        setTimeout(tick, 1200);
+      })();
+    </script>
   </body>
 </html>
 
