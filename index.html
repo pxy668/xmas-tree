@@ -39,6 +39,11 @@
   .brand{display:inline-flex;align-items:center;gap:9px;text-decoration:none;color:#e8d7af;
     letter-spacing:.06em;font-size:15px;pointer-events:auto;white-space:nowrap}
   .brand .brand-star{color:var(--gold)}
+  .gold-link{display:inline-flex;align-items:center;gap:7px;text-decoration:none;color:var(--gold);
+    font-size:13px;letter-spacing:.08em;opacity:.9;padding:6px 13px;margin-left:16px;
+    border:1px solid rgba(228,201,142,.35);border-radius:999px;transition:.2s;white-space:nowrap;
+    background:rgba(228,201,142,.07);pointer-events:auto}
+  .gold-link:hover{opacity:1;border-color:rgba(228,201,142,.7);background:rgba(228,201,142,.16);box-shadow:0 0 14px rgba(228,201,142,.25)}
   .brand small{color:var(--dim);font-size:11px;margin-left:8px;letter-spacing:.08em}
   .icon-button{
     width:40px;height:40px;display:grid;place-items:center;border-radius:50%;
@@ -189,6 +194,7 @@
   <header class="header">
     <a class="brand" href="./" aria-label="星愿圣诞首页"><span class="brand-star">✳</span><span>星愿圣诞<small>A little Christmas magic</small></span></a>
     <div class="tools">
+      <a class="gold-link" href="./version-3.html">✦ 金色圣诞 <span>▶</span></a>
       <button class="icon-button" id="sound-button" aria-label="开启音乐" title="开启音乐">
         <svg viewBox="0 0 24 24"><path d="M4 10v4h4l6 5V5L8 10H4z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>
       </button>
