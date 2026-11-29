@@ -131,8 +131,16 @@
     </div>
     <noscript>请用启用了 JavaScript 的浏览器打开这棵树。</noscript>
   </main>
+  <script src="./photo-layer.js"></script>
   <script>
     "use strict";
+// 供外壳页面控制：飘雪开关 / 自动旋转开关（iframe 同源可直接读）
+window.__iceCtrl = { snow: true, spin: true, photos: [], photosVersion: 0 };
+// 支持 URL 参数 ?c=RRGGBB 覆盖主光颜色（外壳设置面板换主题色用）
+try {
+  const m = /[?&]c=([0-9a-fA-F]{6})/.exec(location.search);
+  if (m) SETTINGS.color = "#" + m[1].toLowerCase();
+} catch (e) {}
 // ── 画布、空间坐标与光点 ──────────────────────────────
 // 树脚高度为 0，树尖为 1。横向和纵深坐标以树脚半径为单位。
 const TAU = Math.PI * 2;
@@ -1084,10 +1092,24 @@ function createScene(accent, count) {
     c.strokeStyle=core; c.lineWidth=.57*f.unit; c.globalAlpha=.11+.14*pulse; c.stroke();
     c.globalCompositeOperation = "lighter";
     const iceFront=1-smooth(.79,.925,f.shot);
+    // 手势散开：张掌时粒子从树身向四周星散（spread 0→1）
+    const hSpread = f.spread ? clamp(f.spread * 1.15, 0, 1.2) : 0;
     for (const p of dust) {
       const behind=growth-p.u;
       const appearance=1-smooth(growth-.032,growth+.025,p.u);
       const wave=.95+.22*Math.max(0,1-Math.abs(behind)*9);
+      if (hSpread > .001) {
+        const s = hSpread;
+        const homeX=p.x, homeZ=p.z, homeY=p.y;
+        const driftX = (p.cluster+.31)*Math.cos(p.phase*3.7+f.clock)*1.9*s;
+        const driftY = (p.cluster*.4+.22)*Math.sin(p.phase*2.3+f.clock*.7)*1.2*s;
+        const driftZ = (p.cluster+.29)*Math.sin(p.phase*4.1+f.clock)*1.9*s;
+        const scatterX = homeX + driftX * f.r;
+        const scatterY = homeY + driftY + s*.13;
+        const scatterZ = homeZ + driftZ * f.r;
+        drawSpeck(f,p,scatterX,scatterY,scatterZ,appearance*wave*(1-s*.25),.82+.3*s);
+        continue;
+      }
       if (iceFront>0 && behind<.045) {
         const frozen=smooth(-.115,.045,behind);
         if (frozen<.01) continue;
@@ -1542,6 +1564,15 @@ function startPlayer() {
   let shot = paused ? 1 : 0, clock = 0, settle = null, pending = [];
   let demo = null, feedback = [], userTurn = 0, velocity = 0, drag = null;
   let picture, frameId = 0, previous = null, hideTimer = 0, skipPointerClick = false;
+  // 照片层：外壳通过 __iceCtrl.photos 注入照片列表
+  let photoLayer = null;
+  try { if (window.PhotoLayer) { photoLayer = new window.PhotoLayer(); f.photoLayer = photoLayer; } } catch (e) {}
+  const ctl0 = window.__iceCtrl || {};
+  if (photoLayer && ctl0.photos && ctl0.photos.length) photoLayer.setPhotos(ctl0.photos);
+  /* 暴露命中检测给外壳（捏合开照片） */
+  window.__icePhotoHit = function (px, py) {
+    return photoLayer ? photoLayer.hitTest(px, py, f) : -1;
+  };
   const letter = makeLetter(stage, scene, accent, SETTINGS.letter, lowMotion, openLetter, requestFrame);
   surface.setAttribute("aria-label",scene.action+"，左右拖动或按方向键旋转");
   scene.reset();
@@ -1585,7 +1616,7 @@ function startPlayer() {
     const pullback=lens.pullbackEnd ? 1-smooth(.02,lens.pullbackEnd,shot) : travel;
     const zoom=1+lens.zoom*pullback;
     f.shot=shot; f.clock=clock; f.quiet=lowMotion.matches || paused;
-    f.autoAngle=scene.initialAngle+clock*scene.speed;
+    f.autoAngle=scene.initialAngle+(window.__iceCtrl&&window.__iceCtrl.spin===false?0:clock*scene.speed);
     f.yaw=userTurn+f.autoAngle+lens.direction*Math.PI*travel;
     f.cos=Math.cos(f.yaw); f.sin=Math.sin(f.yaw);
     f.cx=rest.cx+rest.r*(lens.pan*travel+.24*Math.sin(Math.PI*shot));
@@ -1628,6 +1659,26 @@ function startPlayer() {
         if (shot===1) settle=null;
       } else shot=Math.min(1,shot+dt/openingSeconds);
     }
+    // 手势/照片控制：散开状态由外壳注入（0=树形，1=散开）
+    const ctl = window.__iceCtrl || {};
+    if (typeof ctl.spread === "number") { f.spread = ctl.spread; } else if (f.spread == null) { f.spread = 0; }
+    // 照片层目标散开 + 手势指针命中同步
+    if (f.photoLayer) {
+      if (typeof ctl.spread === "number") f.photoLayer.setTargetSpread(ctl.spread);
+      f.photoLayer.pointerPx = ctl.hitPoint || null;
+      if (ctl.pinchAt && ctl.pinchAt[0] !== f.lastPinchX) {
+        f.lastPinchX = ctl.pinchAt[0];
+        f.lastPinchY = ctl.pinchAt[1];
+      }
+    }
+    if (ctl.photoOpen && !f.photoOpen) { f.photoOpen = true; f.photoOpenFrom = { x: ctl.photoOpen[0], y: ctl.photoOpen[1] }; }
+    else if (!ctl.photoOpen && f.photoOpen) { f.photoOpen = false; }
+    if (ctl.photos !== f.photosVersion) {
+      f.photosVersion = ctl.photos;
+      if (f.photoLayer && f.photoLayer.setPhotos) f.photoLayer.setPhotos(ctl.photos || []);
+    }
+    if (ctl.pause === true && !f.ctlPaused) { f.ctlPaused = true; }
+    else if (ctl.pause !== true && f.ctlPaused) { f.ctlPaused = false; }
     if (!paused && !drag && Math.abs(velocity) > .012) {
       userTurn += velocity * dt;
       velocity *= Math.exp(-dt * 4.7);
@@ -1642,7 +1693,7 @@ function startPlayer() {
     ctx.globalAlpha = 1;
     ctx.drawImage(picture, 0, 0, f.w, f.height);
     const greetingOpacity = scene.draw(f);
-    drawSnow(f, snow, scene);
+    if (!window.__iceCtrl || window.__iceCtrl.snow !== false) drawSnow(f, snow, scene);
     drawPassage(f,passage);
     if (shot<1) scene.entrance(f);
     if (scene.overlay) scene.overlay(f);
@@ -1650,6 +1701,7 @@ function startPlayer() {
     for (const hit of feedback) {
       if (!lowMotion.matches) drawTouchSparks(f,touchSparks,clock-hit.at,hit.point);
     }
+    if (f.photoLayer) f.photoLayer.draw(f, ctx);
     letter.draw(f);
     const captionAlpha=f.height>=f.w ? 1-letter.view() : 1;
     caption.style.opacity=String(clamp(greetingOpacity*smooth(.67,.99,shot)*captionAlpha,0,1));
@@ -1670,6 +1722,15 @@ function startPlayer() {
   function interact(x=.5,y=(f.rest.base-f.rest.h*.50)/f.height) {
     // 读信期间玫瑰款保持树形，收起后再轻点即可切回爱心。
     if (letter.active && scene.letter.kind==="rose") return;
+    // 照片命中检测：优先于散开/聚拢
+    if (f.photoLayer && f.photoLayer.count() > 0) {
+      const hit = f.photoLayer.hitTest(x * f.w, y * f.height, f);
+      if (hit >= 0 && window.__iceCtrl && typeof window.__iceCtrl.onPhotoTap === "function") {
+        const item = f.photoLayer.items[hit];
+        window.__iceCtrl.onPhotoTap({ index: hit, id: item && item.id, src: item && item.img && item.img.src, caption: item && item.caption });
+        return;
+      }
+    }
     const point={x:clamp(x,0,1),y:clamp(y,0,1)};
     demo=null; feedbackAt(point);
     if (shot<1 && !paused) {
