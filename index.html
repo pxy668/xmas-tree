@@ -1,105 +1,87 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <script>
-      /* 兜底：某些内置浏览器不保存服务端下发的 HttpOnly Cookie，
-         这里补写一份同值的，保证后续 js/css/图片 请求不被 403 拦截 */
-      try {
-        document.cookie = "__wb_rsc=c47f488e6554f8681ef5e60b3d4ccf9e; path=/; max-age=2592000; secure; samesite=none";
-      } catch (e) {}
-    </script>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#070d15" />
-    <meta name="description" content="一棵由星光组成的圣诞树。张开手，让回忆散落；握紧手，让温暖重聚。" />
-    <title>星愿圣诞 · A little Christmas magic</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23e4c98e' d='m20 2 5 12 13 1-10 9 3 13-11-7-11 7 3-13L2 15l13-1z'/%3E%3C/svg%3E" />
-    <script type="module" crossorigin src="./assets/three-scene-B6Ibza_L.js"></script>
-    <script type="module" crossorigin src="./assets/main-Dn6Ge8Pi.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/main-DHtgO3i0.css">
-  </head>
-  <body data-edition="3">
-    <div id="scene" aria-label="可交互的金色粒子圣诞树"></div>
-    <div class="vignette" aria-hidden="true"></div>
-    <header class="header ui">
-      <a class="brand" href="./" aria-label="星愿圣诞首页"><span class="brand-star">✳</span><span>星愿圣诞<span class="brand-en">A little Christmas magic</span></span></a>
-      <div class="tools">
-        <span class="scene-status"><i></i><span id="scene-status">星光正在聚拢</span></span>
-        <button class="icon-button" id="sound-button" aria-label="开启音乐" title="开启音乐"></button>
-        <button class="icon-button" id="settings-button" aria-label="场景设置" aria-expanded="false" title="场景设置"></button>
-        <button class="icon-button" id="fullscreen-button" aria-label="进入全屏" title="进入全屏"></button>
-      </div>
-    </header>
-    <nav class="edition-nav ui" aria-label="切换版本"><a href="./version-1.html" data-edition-link="1">初雪 <span>V1</span></a><a href="./version-2.html" data-edition-link="2">星芒 <span>V2</span></a><a href="./version-3.html" data-edition-link="3">光影 <span>V3</span></a><a href="./version-4.html" data-edition-link="4">雪松 <span>V4</span></a></nav>
-    <main class="intro ui">
-      <span class="intro-kicker"><span></span>许一个冬天的愿望</span>
-      <h1>Merry<br />Christmas<span class="title-period">.</span></h1>
-      <p class="intro-copy">把平凡的瞬间，<br />变成一整棵树的星光。</p>
-      <button class="gesture-button" id="gesture-button"><span id="gesture-icon"></span><span id="gesture-button-label">开启手势魔法</span><span class="button-arrow">↗</span></button>
-      <p class="privacy-note" id="privacy-note">允许摄像头，试试隔空点亮圣诞</p>
-      <button class="guide-link" id="guide-button">怎么玩 <span>↗</span></button>
-    </main>
-    <aside class="music-panel ui" id="music-panel" hidden aria-label="圣诞音乐">
-      <div class="panel-heading"><div><span>Last Christmas</span><small>本地音频 · 默认循环播放</small></div><button class="icon-button small" id="close-music-panel" aria-label="收起音乐面板">×</button></div>
-      <div class="music-cover" aria-hidden="true"><span>♪</span><strong>Last Christmas</strong><small>TAYLOR SWIFT</small></div><p id="music-file-name">Taylor Swift — Last Christmas</p>
-      <p id="music-status" role="status">本地播放 · 到结尾自动循环</p>
-      <div class="music-controls"><button id="music-play-pause" class="text-button">播放</button><label for="music-volume">音量</label><input type="range" id="music-volume" min="0" max="100" value="35" aria-label="音乐音量" /></div>
-      <div class="music-links"><span>仅在本机保存与播放</span><button id="local-music-button">选择本地音频</button></div>
-      <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" id="local-music-input" hidden />
-    </aside>
-    <aside class="settings-panel ui" id="settings-panel" hidden aria-label="场景设置">
-      <div class="panel-heading"><span>让圣诞，更像你</span><button class="icon-button small" id="close-settings" aria-label="关闭设置"></button></div>
-      <label class="setting-row" for="snow-toggle">漫天飘雪<input id="snow-toggle" type="checkbox" checked role="switch" /></label>
-      <label class="setting-row" for="rotate-toggle">缓缓旋转<input id="rotate-toggle" type="checkbox" checked role="switch" /></label>
-      <label class="setting-range" for="glow-range"><span>星光亮度<span id="glow-value">70%</span></span><input type="range" min="20" max="100" value="70" id="glow-range" /></label>
-      <label class="setting-range" for="hand-sensitivity"><span>手势灵敏度<span id="hand-sensitivity-value">100%</span></span><input type="range" min="50" max="150" value="100" id="hand-sensitivity" /></label>
-      <div class="theme-label">圣诞的颜色</div>
-      <div class="theme-options"><button class="swatch active" data-theme="gold" aria-label="香槟金" aria-pressed="true" title="香槟金"></button><button class="swatch" data-theme="ice" aria-label="冰雪蓝" aria-pressed="false" title="冰雪蓝"></button><button class="swatch" data-theme="rose" aria-label="玫瑰金" aria-pressed="false" title="玫瑰金"></button></div>
-      <button class="text-button" id="hide-ui-button">隐藏界面，沉浸赏树 <kbd>H</kbd></button>
-    </aside>
-    <div class="camera-panel ui" id="camera-panel" hidden>
-      <video id="camera-video" autoplay playsinline muted></video><canvas id="hand-overlay"></canvas>
-      <div class="camera-label"><i></i><span id="camera-status">寻找你的手…</span><button id="close-camera" aria-label="关闭摄像头">×</button></div>
-    </div>
-    <div class="gesture-cursor" id="gesture-cursor" hidden><span id="gesture-cursor-label"></span></div>
-    <footer class="footer ui">
-      <div class="gesture-hints"><div><span id="fist-icon"></span><span>握拳<span class="hint-detail">聚拢星光</span></span></div><div><span id="palm-icon"></span><span>张掌<span class="hint-detail">漫天星河</span></span></div><div><span id="pinch-icon"></span><span>捏合<span class="hint-detail">拾起回忆</span></span></div></div>
-      <div class="bottom-center"><nav class="mode-dock" aria-label="场景模式"><button class="mode-button active" data-mode="tree" aria-pressed="true"><span id="tree-icon"></span><span>圣诞树</span></button><button class="mode-button" data-mode="scatter" aria-pressed="false"><span id="scatter-icon"></span><span>漫天星河</span></button><button class="mode-button" data-mode="memories" aria-pressed="false"><span id="memories-icon"></span><span>我的回忆</span><span id="photo-count">6</span></button></nav><span class="interaction-tip" id="interaction-tip">拖动旋转 · 滚轮缩放 · 按空格散开</span></div>
-      <div class="upload-area"><button id="upload-button"><span id="upload-icon"></span>挂上我的照片 <span>＋</span></button><span id="album-status" aria-live="polite">照片只保存在你自己的浏览器</span></div>
-    </footer>
-    <section class="shared-strip ui" id="shared-strip" aria-label="大家挂上的照片" hidden></section>
-    <input type="file" id="photo-input" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif" multiple hidden />
-    <button id="show-ui-button" class="restore-ui" hidden aria-label="显示界面">显示界面 <kbd>H</kbd></button>
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <dialog class="guide-dialog" id="guide-dialog"><button class="dialog-close" id="close-guide" aria-label="关闭玩法说明">×</button><span class="dialog-star">✦</span><h2>一点手势，一场圣诞魔法</h2><p>打开摄像头，伸出手掌；手势保持一小会儿即可识别。</p><div class="guide-steps"><div><span>✊</span><h3>握紧拳头</h3><p>散落的星光重新聚成圣诞树。</p></div><div><span>✋</span><h3>张开手掌</h3><p>让圣诞树化作满天星河。</p></div><div><span>🤏</span><h3>捏合手指</h3><p>食指移到照片上，亮框后轻轻捏合即可打开。</p></div></div><p class="guide-alternative">张开手掌移动，可以转动视角；两手拉开放大、靠拢缩小。查看照片时，张掌左右轻挥可切换，握拳关闭。也可以拖动旋转、滚轮缩放，按空格切换聚散，H 隐藏界面。</p><p class="local-note">手势只在本机识别。选择的照片会公开保存在 GitHub，并自动显示给所有访客。</p><button class="primary-button" id="guide-done">去许个愿吧</button></dialog>
-    <dialog class="photo-dialog" id="photo-dialog"><button class="dialog-close" id="close-photo" aria-label="关闭照片">×</button><div class="photo-view"><img id="focused-photo" alt="圣诞回忆" /><span id="focused-caption"></span></div><div class="photo-navigation"><button id="previous-photo" aria-label="上一张照片">←</button><span id="photo-position"></span><button id="next-photo" aria-label="下一张照片">→</button></div><button id="remove-photo" class="remove-photo" hidden>摘下这张照片</button><p id="photo-sharing-note" hidden></p><p>此刻，就是最好的礼物。</p></dialog>
-    <div id="loading-screen"><span class="loading-star">✦</span><span>正在收集冬夜的星光</span><div class="loading-line"></div></div>
-    <script>
-      /* 看门狗：模块脚本若被网络拦截，加载层会永远不消失、界面看起来「点了没反应」。
-         这里在 12s / 26s 各提示一次，避免用户对着黑屏干等。 */
-      (function () {
-        var t0 = Date.now();
-        function tick() {
-          var ls = document.getElementById('loading-screen');
-          if (!ls || ls.classList.contains('loaded')) return;
-          var t = Date.now() - t0;
-          if (t > 26000) {
-            ls.innerHTML =
-              '<span class="loading-star">\u2726</span>' +
-              '<span>3D 场景没能加载，可能是网络被拦截</span>' +
-              '<div class="loading-line"></div>' +
-              '<span style="font-size:13px;opacity:.6;margin-top:.6rem">请刷新页面，或换一个网络再试</span>';
-            return;
-          }
-          if (t > 12000) {
-            var s = ls.querySelector('span:nth-child(2)');
-            if (s) s.textContent = '网络较慢，星光还在路上…';
-          }
-          setTimeout(tick, 1200);
-        }
-        setTimeout(tick, 1200);
-      })();
-    </script>
-  </body>
+<head>
+<meta charset="utf-8" />
+<script>
+  /* 兜底：某些内置浏览器不保存服务端下发的 HttpOnly Cookie，
+     这里补写一份同值的，保证后续 js/css/iframe 请求不被 403 拦截 */
+  try {
+    document.cookie = "__wb_rsc=c47f488e6554f8681ef5e60b3d4ccf9e; path=/; max-age=2592000; secure; samesite=none";
+  } catch (e) {}
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#06100d" />
+<meta name="description" content="一棵由星光组成的圣诞树。三种单文件版式，按 1/2/3 切换。" />
+<title>星愿圣诞 · 单文件版</title>
+<style>
+  :root{--bg:#06100d;--panel:rgba(8,20,16,.92);--line:rgba(232,205,147,.18);--gold:#e8cd93;--ink:#eef1e9;--dim:#8d9c93}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--ink);overflow:hidden;display:flex;flex-direction:column;
+       font-family:"Songti SC","Noto Serif SC",Georgia,serif}
+  header{flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:11px clamp(12px,2.4vw,26px);
+         background:var(--panel);border-bottom:1px solid var(--line);backdrop-filter:blur(10px)}
+  .back{display:inline-flex;align-items:center;gap:7px;text-decoration:none;color:var(--gold);
+        font-size:13px;letter-spacing:.08em;opacity:.9;padding:5px 10px;
+        border:1px solid var(--line);border-radius:999px;transition:.18s;white-space:nowrap}
+  .back:hover{opacity:1;border-color:rgba(232,205,147,.45)}
+  .brand{font-size:14px;letter-spacing:.1em;color:#d9dfd3;white-space:nowrap}
+  .brand small{color:var(--dim);font-size:11px;margin-left:8px;letter-spacing:.06em}
+  .tabs{margin-left:auto;display:flex;gap:7px;flex-wrap:wrap}
+  .tabs button{font:inherit;font-size:12.5px;letter-spacing:.06em;cursor:pointer;color:var(--dim);
+        background:transparent;border:1px solid var(--line);padding:6px 13px;border-radius:999px;transition:.18s}
+  .tabs button:hover{color:#d8cfb9;border-color:rgba(232,205,147,.4)}
+  .tabs button[aria-selected="true"]{color:#231a08;background:var(--gold);border-color:var(--gold);font-weight:600}
+  main{flex:1 1 auto;position:relative;background:#000}
+  iframe{width:100%;height:100%;border:0;display:block;background:#000}
+  .hint{position:absolute;left:12px;bottom:12px;z-index:2;pointer-events:none;
+        background:rgba(6,16,13,.72);border:1px solid var(--line);color:var(--dim);
+        font-size:12px;letter-spacing:.05em;padding:6px 11px;border-radius:999px;backdrop-filter:blur(8px)}
+  @media (max-width:640px){
+    header{padding:9px 12px;gap:9px}
+    .brand{display:none}
+    .back{font-size:12px;padding:4px 9px}
+    .tabs button{padding:5px 10px;font-size:12px}
+    .hint{font-size:11px;padding:5px 9px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="./version-3.html">✦ 3D 光影版</a>
+  <div class="brand">星愿圣诞 <small>单文件版 · 三个版本</small></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-src="./v4/ice.html" aria-selected="true">冰晶回旋</button>
+    <button role="tab" data-src="./v4/lantern.html" aria-selected="false">平安夜灯火</button>
+    <button role="tab" data-src="./v4/rose.html" aria-selected="false">玫瑰星愿</button>
+  </div>
+</header>
+<main>
+  <iframe id="stage" src="./v4/ice.html" title="圣诞树" allow="autoplay; fullscreen"></iframe>
+  <div class="hint" id="hint">正在加载「冰晶回旋」…</div>
+</main>
+<script>
+  var stage=document.getElementById('stage'),hint=document.getElementById('hint'),
+      tabs=[].slice.call(document.querySelectorAll('button[role="tab"]'));
+  function select(btn){
+    tabs.forEach(function(b){b.setAttribute('aria-selected',String(b===btn));});
+    stage.src=btn.dataset.src;
+    hint.textContent='正在加载「'+btn.textContent.trim()+'」…';
+  }
+  tabs.forEach(function(btn,i){
+    btn.addEventListener('click',function(){select(btn);});
+    btn.dataset.idx=String(i+1);
+  });
+  stage.addEventListener('load',function(){
+    var cur=tabs.filter(function(b){return b.getAttribute('aria-selected')==='true';})[0];
+    hint.textContent='当前：'+(cur?cur.textContent.trim():'');
+  });
+  window.addEventListener('keydown',function(e){
+    if(e.key>='1'&&e.key<='3'){
+      var t=tabs.filter(function(b){return b.dataset.idx===e.key;})[0];
+      if(t)select(t);
+    }
+  });
+</script>
+</body>
 </html>
-
