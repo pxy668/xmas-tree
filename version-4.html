@@ -34,7 +34,7 @@
   .photo-scene::before{
     content:"";position:absolute;inset:-8%;
     background:url("./assets/tree-v4.jpg") center/cover no-repeat;
-    filter:blur(52px) saturate(.95) brightness(.5);
+    filter:blur(60px) saturate(.9) brightness(.46);
     transform:scale(1.06);
   }
   .photo-scene img{
@@ -46,8 +46,8 @@
   @media (min-aspect-ratio: 1/1){
     .photo-scene img{
       object-fit:contain;object-position:50% 50%;
-      -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 10%,#000 90%,transparent 100%);
-      mask-image:linear-gradient(90deg,transparent 0,#000 10%,#000 90%,transparent 100%);
+      -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 21%,#000 79%,transparent 100%);
+      mask-image:linear-gradient(90deg,transparent 0,#000 21%,#000 79%,transparent 100%);
     }
   }
   @keyframes kenburns{
