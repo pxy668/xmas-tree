@@ -72,9 +72,10 @@
             caption: p.caption || "",
             aspect: img.width && img.height ? img.width / img.height : 0.8,
             anchor: {
-              y: 0.16 + (i % 5) / 5 * 0.68 + (a - 0.5) * 0.03,
-              rad: 0.86 + (a - 0.5) * 0.10,          // 世界半径（树面略探出）
-              angle: (i / Math.max(1, list.length)) * Math.PI * 2 + 0.45 + (a - 0.5) * 0.5
+              y: 0.18 + (i % 4) / 4 * 0.62 + (a - 0.5) * 0.03,
+              rad: 0.9 + (a - 0.5) * 0.08,          // 世界半径（树面略探出）
+              /* 集中在一个面向观众的扇区（-0.9 ~ +0.9 rad），保证正面可见 */
+              angle: -0.9 + (i % 3 + 0.5) / Math.max(3, 1) * 1.8 + (a - 0.5) * 0.22
             },
             scatter: {
               x: (a - 0.5) * 1.9,
@@ -114,7 +115,7 @@
         var d = sp > 0.05 ? (depth + 0.55 * Math.sin(an.angle)) : depth;
         var depthScale = 0.82 + 0.18 * clamp(d + 1, 0, 1);
         var alpha = 0.55 + 0.45 * clamp(d + 1, 0, 1);
-        var w = 0.195 * f.r * (1 + 0.24 * depthScale) * (1 + sp * 0.55);
+        var w = 0.30 * f.r * (1 + 0.24 * depthScale) * (1 + sp * 0.55);
         var hh = w / it.aspect;
         row.push({ index: i, it: it, x: px, y: py, w: w, h: hh, depth: depth, scale: depthScale, alpha: alpha, sp: sp });
         screens.push({ index: i, x: px, y: py, depth: depth });
@@ -125,17 +126,20 @@
       for (var r = 0; r < row.length; r++) {
         var it2 = row[r];
         var img = it2.it.img;
-        /* 背面镜像+淡化的"翻过树"效果 */
+        /* 正面照片完全不透明（清晰真实）；背面转过去的才淡+镜像 */
+        var isBack = it2.depth < -0.02;
         ctx.save();
-        ctx.globalAlpha = it2.alpha;
-        var mirrored = it2.depth < -0.02;
+        ctx.globalAlpha = isBack ? 0.5 : 1;
+        var mirrored = isBack;
         var cx = it2.x;
         if (mirrored) {
           ctx.translate(cx, it2.y);
           ctx.scale(-1, 1);
           ctx.translate(-cx, -it2.y);
         }
-        this.drawGoldFrame(ctx, it2.x, it2.y, it2.w, it2.h, it2.depth, it2.it.img);
+        /* hover 金色光圈：指针靠近某张照片时，该卡片亮金框提示可点 */
+        var isHover = this.hit && this.hit.index === it2.index;
+        this.drawGoldFrame(ctx, it2.x, it2.y, it2.w, it2.h, it2.depth, it2.it.img, isHover);
         ctx.restore();
       }
       this.screens = screens;
@@ -158,14 +162,25 @@
 
     /* 主题色金属相框：
      * 厚重金框(主题色渐变+斜边高光+描边) → 深色内衬 → 照片 → 玻璃反光
+     * hover/hit 时外圈亮起金色光圈，提示"可打开"
      */
-    drawGoldFrame: function (ctx, x, y, w, h, depth, img) {
+    drawGoldFrame: function (ctx, x, y, w, h, depth, img, isHover) {
       var P = this.themePalette();
       var bw = Math.max(6, w * 0.10);           // 框宽（加厚）
       var fr = 4;
       var l = x - w / 2, t = y - h / 2;
 
       ctx.save();
+
+      /* 0) hover 外圈发光（暖金晕圈） */
+      if (isHover) {
+        ctx.shadowColor = "rgba(228,201,142,.95)";
+        ctx.shadowBlur = 26;
+        ctx.strokeStyle = "rgba(255,240,200,.9)";
+        ctx.lineWidth = 2.4;
+        roundRect(ctx, l - 4, t - 4, w + 8, h + 8, fr + 3);
+        ctx.stroke();
+      }
 
       /* 1) 主题色金属投影 */
       ctx.shadowColor = "rgba(0,0,0,.6)";
@@ -206,28 +221,32 @@
       ctx.fillStyle = P.inn;
       ctx.fillRect(pl, pt, pw, ph);
 
-      /* 5) 奶油白纸底 + 照片（contain：四周留纸底边，还原原版效果） */
+      /* 5) 奶油白纸底 + 照片（照片近满铺，仅 4% 细边，清晰真实） */
       ctx.fillStyle = P.paper;
       ctx.fillRect(pl + 2, pt + 2, pw - 4, ph - 4);
       if (img) {
-        /* 纸底区域内留出照片边距，露出奶油白纸边 */
-        var padX = (pw - 4) * .12, padY = (ph - 4) * .12;
+        var padX = (pw - 4) * .04, padY = (ph - 4) * .04;
         var coverW = pw - 4 - padX * 2, coverH = ph - 4 - padY * 2;
         var iw = img.width || 1, ih = img.height || 1;
-        var scale = Math.min(coverW / iw, coverH / ih);   /* contain 缩放进纸底 */
+        var scale = Math.max(coverW / iw, coverH / ih);   /* cover 充满纸底 */
         var dw = iw * scale, dh = ih * scale;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(pl + 2 + (pw - 4 - coverW) / 2, pt + 2 + (ph - 4 - coverH) / 2, coverW, coverH);
+        ctx.clip();
         ctx.drawImage(img, pl + 2 + (pw - 4 - dw) / 2, pt + 2 + (ph - 4 - dh) / 2, dw, dh);
+        ctx.restore();
       }
 
-      /* 6) 玻璃反光斜带 */
+      /* 6) 玻璃反光（极淡，只在边缘，不遮照片） */
       ctx.save();
-      ctx.globalAlpha = .20;
+      ctx.globalAlpha = .06;
       ctx.beginPath();
       roundRect(ctx, gl, gt, inner, inh, 3);
       ctx.clip();
       var rg = ctx.createLinearGradient(x - w, y - h * 1.2, x + w, y + h);
-      rg.addColorStop(0, "rgba(255,255,255,.95)");
-      rg.addColorStop(.30, "rgba(255,255,255,0)");
+      rg.addColorStop(0, "rgba(255,255,255,.5)");
+      rg.addColorStop(.25, "rgba(255,255,255,0)");
       rg.addColorStop(1, "rgba(255,255,255,0)");
       ctx.fillStyle = rg;
       ctx.fillRect(x - w, y - h, w * 2, h * 2.2);

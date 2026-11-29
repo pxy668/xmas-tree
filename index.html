@@ -479,7 +479,7 @@
       req.onsuccess = function () { resolve(); }; req.onerror = function () { reject(req.error); };
     });
   }
-  /* 压缩图片到最长边 1000px JPEG */
+  /* 压缩图片到最长边 1400px JPEG（更清晰） */
   function compressImage(file) {
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
@@ -488,14 +488,14 @@
         var img = new Image();
         img.onerror = function () { reject(new Error("图片解码失败")); };
         img.onload = function () {
-          var maxSide = 1000, w = img.width, h = img.height;
+          var maxSide = 1400, w = img.width, h = img.height;
           var k = Math.min(1, maxSide / Math.max(w, h));
           var c = document.createElement("canvas");
           c.width = Math.round(w * k); c.height = Math.round(h * k);
           var cx = c.getContext("2d");
           cx.fillStyle = "#fff"; cx.fillRect(0, 0, c.width, c.height);
           cx.drawImage(img, 0, 0, c.width, c.height);
-          var src = c.toDataURL("image/jpeg", 0.82);
+          var src = c.toDataURL("image/jpeg", 0.9);
           var id = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
           resolve({ id: id, src: src, caption: (file.name || "").replace(/\.[^.]+$/, "").slice(0, 40) || "圣诞回忆" });
         };
