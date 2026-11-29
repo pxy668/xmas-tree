@@ -38,9 +38,24 @@
     this.spread = 0;        // 0 树上 / 1 散开
     this.targetSpread = 0;
     this.pointer = null;    // {x,y} 0-1 屏，命中检测用
+    this.theme = "gold";    // 金框配色主题：gold | ice | rose | green
   }
 
+  /* 主题色板：金框渐变色随树主题变化（保持金属质感） */
+  var THEMES = {
+    gold:  { hi:"#fbe9b1", mid:"#d9ae52", dark:"#7c5718", core:"#f0d17c", edge:"#b98c33", deep:"#5c3f10", line:"#4a320c", shi:"rgba(255,244,200,.9)", shi2:"rgba(190,140,50,.18)", inn:"#1f1305", paper:"#f7efdb" },
+    ice:   { hi:"#cfe6fa", mid:"#8db8da", dark:"#3d6f92", core:"#a8cde9", edge:"#5f93b8", deep:"#274a68", line:"#1a3550", shi:"rgba(210,236,255,.95)", shi2:"rgba(90,150,195,.22)", inn:"#0b1d2b", paper:"#eef5fb" },
+    rose:  { hi:"#f9c8d6", mid:"#e294ab", dark:"#8a3f55", core:"#eda7bc", edge:"#c96f88", deep:"#5c2636", line:"#3f1a25", shi:"rgba(255,214,228,.95)", shi2:"rgba(200,105,135,.24)", inn:"#1f0d14", paper:"#fbeff2" },
+    green:  { hi:"#e8d9a0", mid:"#c2a35a", dark:"#6e521c", core:"#dcc07c", edge:"#a58134", deep:"#4d370f", line:"#33250a", shi:"rgba(240,220,170,.9)", shi2:"rgba(160,120,45,.2)", inn:"#160f04", paper:"#f2ead6" }
+  };
+
   PhotoLayer.prototype = {
+    setTheme: function (name) {
+      if (THEMES[name]) this.theme = name;
+    },
+    themePalette: function () {
+      return THEMES[this.theme] || THEMES.gold;
+    },
     setPhotos: function (list) {
       var self = this;
       if (!Array.isArray(list)) list = [];
@@ -98,7 +113,7 @@
         var d = sp > 0.05 ? (depth + 0.55 * Math.sin(an.angle)) : depth;
         var depthScale = 0.82 + 0.18 * clamp(d + 1, 0, 1);
         var alpha = 0.55 + 0.45 * clamp(d + 1, 0, 1);
-        var w = 0.155 * f.r * (1 + 0.24 * depthScale) * (1 + sp * 0.55);
+        var w = 0.195 * f.r * (1 + 0.24 * depthScale) * (1 + sp * 0.55);
         var hh = w / it.aspect;
         row.push({ index: i, it: it, x: px, y: py, w: w, h: hh, depth: depth, scale: depthScale, alpha: alpha, sp: sp });
         screens.push({ index: i, x: px, y: py, depth: depth });
@@ -119,21 +134,7 @@
           ctx.scale(-1, 1);
           ctx.translate(-cx, -it2.y);
         }
-        /* 金色相框（圆角卡片底） */
-        this.drawFrame(ctx, it2.x, it2.y, it2.w, it2.h);
-        /* 照片本体（白底 + 图片） */
-        ctx.fillStyle = "#f6f1e7";
-        ctx.fillRect(it2.x - it2.w / 2 + 2, it2.y - it2.h / 2 + 2, it2.w - 4, it2.h - 4);
-        if (img) {
-          ctx.drawImage(img, it2.x - it2.w / 2 + 3.5, it2.y - it2.h / 2 + 3.5, it2.w - 7, it2.h - 7);
-        }
-        /* 玻璃高光 */
-        ctx.strokeStyle = "rgba(255,255,255,0.35)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(it2.x - it2.w / 2 + 4, it2.y - it2.h / 2 + 4);
-        ctx.lineTo(it2.x - it2.w / 2 + 4, it2.y - it2.h / 2 + 8);
-        ctx.stroke();
+        this.drawGoldFrame(ctx, it2.x, it2.y, it2.w, it2.h, it2.depth, it2.it.img);
         ctx.restore();
       }
       this.screens = screens;
@@ -154,13 +155,95 @@
       }
     },
 
-    drawFrame: function (ctx, x, y, w, h) {
+    /* 主题色金属相框：
+     * 厚重金框(主题色渐变+斜边高光+描边) → 深色内衬 → 照片 → 玻璃反光
+     */
+    drawGoldFrame: function (ctx, x, y, w, h, depth, img) {
+      var P = this.themePalette();
+      var bw = Math.max(6, w * 0.10);           // 框宽（加厚）
+      var fr = 4;
+      var l = x - w / 2, t = y - h / 2;
+
       ctx.save();
-      ctx.shadowColor = "rgba(228,201,142,0.55)";
-      ctx.shadowBlur = 12;
-      var r = 3;
-      ctx.fillStyle = "#b78d39";
-      roundRect(ctx, x - w / 2 - 2, y - h / 2 - 2, w + 4, h + 4, r + 1);
+
+      /* 1) 主题色金属投影 */
+      ctx.shadowColor = "rgba(0,0,0,.6)";
+      ctx.shadowBlur = 16;
+      ctx.shadowOffsetY = 5;
+      var g = ctx.createLinearGradient(0, t, 0, t + h);
+      g.addColorStop(0, P.hi);
+      g.addColorStop(.15, P.mid);
+      g.addColorStop(.40, P.dark);
+      g.addColorStop(.52, P.core);
+      g.addColorStop(.72, P.edge);
+      g.addColorStop(1, P.deep);
+      ctx.fillStyle = g;
+      roundRect(ctx, l, t, w, h, fr);
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+
+      /* 2) 外框描边（深色） */
+      ctx.strokeStyle = P.line;
+      ctx.lineWidth = 1.2;
+      roundRect(ctx, l + .6, t + .6, w - 1.2, h - 1.2, fr);
+      ctx.stroke();
+
+      /* 3) 内沿斜边（左上高光 → 右下阴影） */
+      var inner = w - bw * 2, inh = h - bw * 2;
+      var gl = x - inner / 2, gt = y - inh / 2;
+      var g2 = ctx.createLinearGradient(gl, gt, gl + inner, gt + inh);
+      g2.addColorStop(0, P.shi);
+      g2.addColorStop(.20, P.shi2);
+      g2.addColorStop(.72, "rgba(40,30,10,.22)");
+      g2.addColorStop(1, "rgba(20,12,4,.6)");
+      ctx.fillStyle = g2;
+      roundRect(ctx, gl, gt, inner, inh, 3);
+      ctx.fill();
+
+      /* 4) 内衬暗边 */
+      var pl = gl + 5, pt = gt + 5, pw = inner - 10, ph = inh - 10;
+      ctx.fillStyle = P.inn;
+      ctx.fillRect(pl, pt, pw, ph);
+
+      /* 5) 奶油白底 + 照片 cover */
+      ctx.fillStyle = P.paper;
+      ctx.fillRect(pl + 2, pt + 2, pw - 4, ph - 4);
+      if (img) {
+        var coverW = pw - 4, coverH = ph - 4;
+        var iw = img.width || 1, ih = img.height || 1;
+        var scale = Math.max(coverW / iw, coverH / ih);
+        var dw = iw * scale, dh = ih * scale;
+        ctx.drawImage(img, pl + 2 + (coverW - dw) / 2, pt + 2 + (coverH - dh) / 2, dw, dh);
+      }
+
+      /* 6) 玻璃反光斜带 */
+      ctx.save();
+      ctx.globalAlpha = .20;
+      ctx.beginPath();
+      roundRect(ctx, gl, gt, inner, inh, 3);
+      ctx.clip();
+      var rg = ctx.createLinearGradient(x - w, y - h * 1.2, x + w, y + h);
+      rg.addColorStop(0, "rgba(255,255,255,.95)");
+      rg.addColorStop(.30, "rgba(255,255,255,0)");
+      rg.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = rg;
+      ctx.fillRect(x - w, y - h, w * 2, h * 2.2);
+      ctx.restore();
+
+      /* 7) 左上高光弧 + 四角高光点 */
+      ctx.globalAlpha = .5;
+      ctx.strokeStyle = P.shi;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(l + 8, t + 2.4);
+      ctx.lineTo(x + w / 2 - 10, t + 2.4);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = P.shi;
+      ctx.beginPath();
+      ctx.arc(x - w / 2 + bw * .55, y - h / 2 + bw * .55, 1.6, 0, 7);
+      ctx.arc(x + w / 2 - bw * .55, y - h / 2 + bw * .55, 1.2, 0, 7);
+      ctx.arc(x - w / 2 + bw * .55, y + h / 2 - bw * .55, 1.2, 0, 7);
       ctx.fill();
       ctx.restore();
     },

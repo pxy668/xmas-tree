@@ -1566,7 +1566,8 @@ function startPlayer() {
   let picture, frameId = 0, previous = null, hideTimer = 0, skipPointerClick = false;
   // 照片层：外壳通过 __iceCtrl.photos 注入照片列表
   let photoLayer = null;
-  try { if (window.PhotoLayer) { photoLayer = new window.PhotoLayer(); f.photoLayer = photoLayer; } } catch (e) {}
+  try { if (window.PhotoLayer) { photoLayer = new window.PhotoLayer(); f.photoLayer = photoLayer;
+    if (window.PhotoLayer.prototype.setTheme) photoLayer.setTheme("ice"); } } catch (e) {}
   const ctl0 = window.__iceCtrl || {};
   if (photoLayer && ctl0.photos && ctl0.photos.length) photoLayer.setPhotos(ctl0.photos);
   /* 暴露命中检测给外壳（捏合开照片） */
