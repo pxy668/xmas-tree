@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<script>
+  /* 兜底：内置浏览器若不保存服务端 Cookie，子资源会被 403 拦掉 */
+  try {
+    document.cookie = "__wb_rsc=c47f488e6554f8681ef5e60b3d4ccf9e; path=/; max-age=2592000; secure; samesite=none";
+  } catch (e) {}
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#08120f" />
+<meta name="description" content="雪松 · 一棵挂着红灯与金线的圣诞树。" />
+<title>星愿圣诞 · 雪松 V4</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23e4c98e' d='m20 2 5 12 13 1-10 9 3 13-11-7-11 7 3-13L2 15l13-1z'/%3E%3C/svg%3E" />
+<style>
+  :root{
+    --gold:#e8cd93;
+    --ink:#f2eee6;
+    --bg:#08120f;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:"Songti SC","Noto Serif SC",Georgia,"Times New Roman",serif;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ---------- 场景：一张实景树 + 缓慢推镜 ---------- */
+  .photo-scene{
+    position:fixed;inset:0;overflow:hidden;background:#060f0c;
+  }
+  .photo-scene::before{
+    content:"";position:absolute;inset:-8%;
+    background:url("./assets/tree-v4.jpg") center/cover no-repeat;
+    filter:blur(60px) saturate(.9) brightness(.46);
+    transform:scale(1.06);
+  }
+  .photo-scene img{
+    position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 42%;
+    will-change:transform;
+    animation:kenburns 46s ease-in-out infinite alternate;
+  }
+  /* 横屏：完整显示整棵树，两侧由模糊层填满 */
+  @media (min-aspect-ratio: 1/1){
+    .photo-scene img{
+      object-fit:contain;object-position:50% 50%;
+      -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 21%,#000 79%,transparent 100%);
+      mask-image:linear-gradient(90deg,transparent 0,#000 21%,#000 79%,transparent 100%);
+    }
+  }
+  @keyframes kenburns{
+    from{transform:scale(1.015) translate3d(0,0,0)}
+    to{transform:scale(1.075) translate3d(0,-1.2%,0)}
+  }
+  /* 星顶的呼吸光 */
+  .star-glow{
+    position:absolute;left:50%;top:15%;width:min(46vmin,340px);aspect-ratio:1;
+    transform:translate(-50%,-50%);pointer-events:none;mix-blend-mode:screen;
+    background:radial-gradient(circle,rgba(255,232,180,.50) 0%,rgba(255,214,140,.20) 26%,rgba(255,200,110,0) 62%);
+    animation:breathe 5.6s ease-in-out infinite;
+  }
+  @keyframes breathe{
+    0%,100%{opacity:.62;transform:translate(-50%,-50%) scale(.94)}
+    50%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}
+  }
+  /* 暗角 */
+  .vignette{
+    position:fixed;inset:0;pointer-events:none;
+    background:
+      radial-gradient(ellipse 78% 68% at 50% 48%,rgba(0,0,0,0) 42%,rgba(3,9,7,.55) 100%),
+      linear-gradient(180deg,rgba(4,10,8,.55) 0%,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 74%,rgba(3,8,6,.68) 100%);
+  }
+  /* 金线与雪 */
+  #fx{position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+
+  /* ---------- 界面 ---------- */
+  .header{
+    position:fixed;left:0;right:0;top:0;z-index:6;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:22px clamp(18px,3.4vw,44px);
+  }
+  .brand{
+    display:flex;align-items:center;gap:11px;color:var(--ink);text-decoration:none;
+    font-size:16px;letter-spacing:.06em;
+  }
+  .brand-star{color:var(--gold);font-size:19px;line-height:1}
+  .brand-en{
+    display:block;font-family:Georgia,serif;font-style:italic;font-size:10.5px;
+    letter-spacing:.14em;color:#9fb0a6;margin-top:3px;
+  }
+  .edition-nav{
+    position:fixed;left:0;right:0;top:74px;z-index:6;
+    display:flex;gap:clamp(16px,2.4vw,30px);justify-content:flex-start;
+    padding:0 clamp(18px,3.4vw,44px);
+    font-size:12.5px;letter-spacing:.14em;
+  }
+  .edition-nav a{
+    color:#8d9c93;text-decoration:none;padding-bottom:5px;border-bottom:1px solid transparent;
+    transition:.22s;
+  }
+  .edition-nav a span{font-size:10px;opacity:.65;margin-left:3px;font-family:Georgia,serif}
+  .edition-nav a:hover{color:#d8cfb9}
+  .edition-nav a.active{color:var(--gold);border-bottom-color:rgba(232,205,147,.55)}
+
+  .caption{
+    position:fixed;left:clamp(18px,3.4vw,44px);bottom:clamp(26px,5vh,58px);z-index:6;
+    max-width:min(520px,72vw);
+  }
+  .caption .kicker{
+    display:flex;align-items:center;gap:9px;font-size:11.5px;letter-spacing:.22em;
+    color:#9fb0a6;margin-bottom:14px;
+  }
+  .caption .kicker i{width:26px;height:1px;background:rgba(232,205,147,.6);display:inline-block}
+  .caption h1{
+    margin:0;font-family:Georgia,"Songti SC",serif;font-weight:400;
+    font-size:clamp(30px,5.4vw,64px);line-height:1.02;letter-spacing:.01em;
+    text-shadow:0 2px 30px rgba(0,0,0,.6);
+  }
+  .caption h1 em{font-style:italic;color:var(--gold)}
+  .caption p{
+    margin:16px 0 0;font-size:clamp(13px,1.35vw,15px);line-height:1.95;color:#c3ccbf;
+    letter-spacing:.04em;text-shadow:0 1px 14px rgba(0,0,0,.7);
+  }
+  .caption .sig{
+    margin-top:22px;font-size:12px;letter-spacing:.3em;color:#8b9a90;
+    text-transform:uppercase;
+  }
+
+  @media (max-width:700px){
+    .header{padding:16px 18px}
+    .edition-nav{top:60px;padding:0 18px;gap:15px;font-size:11.5px}
+    .caption{bottom:max(24px,env(safe-area-inset-bottom));max-width:88vw}
+    .caption h1{font-size:clamp(28px,9vw,44px)}
+    .star-glow{top:12%;width:60vmin}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .photo-scene img{animation:none}
+    .star-glow{animation:none;opacity:.8}
+  }
+</style>
+</head>
+<body data-edition="4">
+
+<div class="photo-scene">
+  <img src="./assets/tree-v4.jpg" alt="挂着红灯与金线的雪松" />
+  <div class="star-glow" aria-hidden="true"></div>
+</div>
+<div class="vignette" aria-hidden="true"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<header class="header">
+  <a class="brand" href="./" aria-label="星愿圣诞首页">
+    <span class="brand-star">✳</span>
+    <span>星愿圣诞<span class="brand-en">A little Christmas magic</span></span>
+  </a>
+</header>
+
+<nav class="edition-nav" aria-label="切换版本">
+  <a href="./version-1.html" data-edition-link="1">初雪 <span>V1</span></a>
+  <a href="./version-2.html" data-edition-link="2">星芒 <span>V2</span></a>
+  <a href="./version-3.html" data-edition-link="3">光影 <span>V3</span></a>
+  <a href="./version-4.html" data-edition-link="4" class="active" aria-current="page">雪松 <span>V4</span></a>
+</nav>
+
+<div class="caption">
+  <div class="kicker"><i></i>许一个冬天的愿望</div>
+  <h1>Merry<br /><em>Christmas.</em></h1>
+  <p>愿这一年的光，都落在你身上。<br />也愿你抬头的时候，正好有人也在看你。</p>
+  <div class="sig">the journey of winter</div>
+</div>
+
+<script>
+(function () {
+  var cv = document.getElementById('fx');
+  var ctx = cv.getContext('2d');
+  var W = 0, H = 0, DPR = 1;
+  var streaks = [], flakes = [];
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+
+  function makeStreak(first) {
+    return {
+      x: Math.random() * W,
+      y: first ? Math.random() * H : -Math.random() * H * 0.7 - 40,
+      len: 26 + Math.random() * 104,
+      w: 0.7 + Math.random() * 1.5,
+      v: 12 + Math.random() * 34,
+      a: 0.06 + Math.random() * 0.26,
+      sway: (Math.random() - 0.5) * 6
+    };
+  }
+  function makeFlake(first) {
+    return {
+      x: Math.random() * W,
+      y: first ? Math.random() * H : -20,
+      r: 0.6 + Math.random() * 1.6,
+      v: 6 + Math.random() * 16,
+      d: Math.random() * Math.PI * 2,
+      a: 0.18 + Math.random() * 0.5
+    };
+  }
+
+  function seed() {
+    var nStreak = Math.round(Math.min(34, Math.max(16, W / 42)));
+    var nFlake = Math.round(Math.min(70, Math.max(28, W / 20)));
+    streaks = []; flakes = [];
+    for (var i = 0; i < nStreak; i++) streaks.push(makeStreak(true));
+    for (var j = 0; j < nFlake; j++) flakes.push(makeFlake(true));
+  }
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min((now - last) / 1000, 0.05); last = now;
+    ctx.clearRect(0, 0, W, H);
+
+    // 金线：细长、由上往下缓缓落
+    ctx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < streaks.length; i++) {
+      var s = streaks[i];
+      s.y += s.v * dt;
+      var g = ctx.createLinearGradient(s.x, s.y, s.x + s.sway, s.y + s.len);
+      g.addColorStop(0, 'rgba(255,226,168,0)');
+      g.addColorStop(0.55, 'rgba(255,222,160,' + (s.a * 0.85) + ')');
+      g.addColorStop(1, 'rgba(255,236,196,0)');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = s.w;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x + s.sway, s.y + s.len);
+      ctx.stroke();
+      if (s.y > H + 60) streaks[i] = makeStreak(false);
+    }
+
+    // 细雪
+    for (var k = 0; k < flakes.length; k++) {
+      var f = flakes[k];
+      f.y += f.v * dt;
+      f.d += dt * 0.8;
+      var fx = f.x + Math.sin(f.d) * 7;
+      ctx.fillStyle = 'rgba(240,246,240,' + f.a + ')';
+      ctx.beginPath();
+      ctx.arc(fx, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+      if (f.y > H + 12) flakes[k] = makeFlake(false);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    requestAnimationFrame(frame);
+  }
+
+  resize(); seed();
+  window.addEventListener('resize', function () { resize(); seed(); });
+  if (reduce) {
+    // 静态：只画一层
+    for (var q = 0; q < 40; q++) {
+      var s2 = streaks[q]; if (!s2) continue;
+      ctx.strokeStyle = 'rgba(255,226,168,' + s2.a * 0.6 + ')';
+      ctx.lineWidth = s2.w;
+      ctx.beginPath(); ctx.moveTo(s2.x, s2.y); ctx.lineTo(s2.x + s2.sway, s2.y + s2.len); ctx.stroke();
+    }
+  } else {
+    requestAnimationFrame(frame);
+  }
+})();
+</script>
+</body>
+</html>
