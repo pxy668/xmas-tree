@@ -1,0 +1,2192 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100812">
+  <title>玫瑰星愿</title>
+  <script>
+    // 个性设置 · 修改后保存文件并刷新浏览器即可。
+    const SETTINGS = {
+      color: "#F28DBA",         // 树身主色
+      heartColor: "#F28DBA",     // 爱心与夜空的主光色
+      particleCount: 4600,        // 树身粒子数，范围 400 到 4800
+      greeting: "Merry Christmas", // 树下祝福语，留空即可隐藏
+      letter: `` // 信件正文，在两个反引号之间填写，回车和空行都会保留
+    };
+  </script>
+  <style>
+    :root { color-scheme: dark; background: #100812; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body, main { width: 100%; height: 100%; margin: 0; }
+    main { position: relative; overflow: hidden; isolation: isolate; }
+    canvas, #surface { position: absolute; inset: 0; width: 100%; height: 100%; }
+    canvas { display: block; pointer-events: none; }
+    button { -webkit-tap-highlight-color: transparent; color: inherit; font: inherit; }
+    #surface {
+      border: 0; margin: 0; padding: 0; background: transparent; appearance: none;
+      touch-action: pan-y pinch-zoom; cursor: grab; -webkit-user-select: none; user-select: none;
+    }
+    #surface.is-dragging { cursor: grabbing; }
+    #surface:focus-visible { outline: 2px solid var(--ink, ivory); outline-offset: -6px; }
+    #greeting, #letter-reader {
+      color: var(--ink, ivory); font-family: "Baskervville", "Iowan Old Style", "Palatino Linotype",
+        "Songti SC", "Noto Serif CJK SC", SimSun, Georgia, serif;
+    }
+    #greeting {
+      position: absolute; left: 50%; top: 85%; margin: 0; width: max-content; max-width: 88%;
+      transform: translate(-50%, -50%); pointer-events: none; text-align: center;
+      font-size: clamp(1.125rem, 2.8vmin, 1.75rem); font-weight: 400; line-height: 1.5;
+      letter-spacing: .13em; overflow-wrap: anywhere; text-wrap: balance;
+      text-shadow: 0 0 18px var(--haze, transparent);
+    }
+    #letter-charm, #letter-skip {
+      position: absolute; border: 0; padding: 0; background: transparent; cursor: pointer;
+    }
+    #letter-charm { width: 80px; height: 80px; transform: translate(-50%, -50%); border-radius: 50%; }
+    #letter-charm:focus-visible, #letter-skip:focus-visible, #letter-close:focus-visible {
+      outline: 2px solid var(--ink, ivory); outline-offset: 2px;
+    }
+    #letter-reader { position: absolute; inset: 0 0 0 52%; --letter-pad: max(6vw, env(safe-area-inset-right)); }
+    #letter-page {
+      position: absolute; top: 47%; transform: translateY(-50%); width: min(calc(100% - var(--letter-pad)), 32rem);
+      max-height: calc(84% - 44px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+      scrollbar-color: var(--haze) transparent;
+    }
+    #letter-copy {
+      margin: 0; min-height: 1.75em; font-size: clamp(1.125rem, .9rem + .65vw, 1.5rem);
+      line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; text-align: start;
+    }
+    #letter-copy.ends-with-break::after { content: "\200b"; }
+    #letter-close {
+      display: block; margin: 8px 0 0 auto; min-height: 44px; padding: 4px 8px;
+      border: 0; border-radius: 4px; background: transparent; color: var(--ink);
+      font-size: .875rem; letter-spacing: .12em; cursor: pointer;
+    }
+    #letter-close:hover, #letter-close:focus-visible { text-shadow: 0 0 8px var(--ink); }
+    #letter-close:focus-visible { outline-offset: -3px; }
+    #letter-close:active { transform: scale(.96); }
+    #letter-skip { inset: 0; width: 100%; height: 100%; }
+    #letter-skip:focus-visible { outline-offset: -4px; }
+    #letter-close, #letter-envelope { visibility: hidden; }
+    [data-letter="reading"] #letter-close, [data-letter="envelope"] #letter-envelope { visibility: visible; }
+    @media (orientation: portrait) {
+      #letter-reader { left: 38%; --letter-pad: max(18px, env(safe-area-inset-right)); }
+      #letter-copy { font-size: 1.0625rem; }
+    }
+    .tools {
+      position: absolute; top: max(12px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right)); display: flex; gap: 4px;
+      pointer-events: none;
+    }
+    .transport {
+      display: flex; gap: 4px; opacity: 0; pointer-events: none;
+      transition: opacity 300ms cubic-bezier(.22,1,.36,1);
+    }
+    main.awake .transport, .tools:has(button:focus-visible) .transport { opacity: 1; pointer-events: auto; }
+    #letter-envelope { pointer-events: auto; }
+    .tools button {
+      display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid transparent;
+      border-radius: 50%; background: transparent; color: var(--ink, ivory); cursor: pointer;
+      opacity: .8;
+    }
+    .tools button:hover, .tools button:focus-visible { background: #ffffff12; opacity: 1; }
+    .tools button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+    .tools button:active { transform: scale(.94); }
+    .pause-icon { height: 12px; width: 10px; border-inline: 2px solid currentColor; }
+    #pause[data-paused="true"] .pause-icon {
+      width: 0; height: 0; border: 0; border-left: 9px solid currentColor;
+      border-top: 6px solid transparent; border-bottom: 6px solid transparent;
+    }
+    .replay-icon { position: relative; width: 15px; height: 15px; border: 1.5px solid;
+      border-left-color: transparent; border-radius: 50%; transform: rotate(-22deg); }
+    .replay-icon::after { content: ""; position: absolute; left: 0; top: -2px; width: 5px;
+      height: 5px; border-left: 1.5px solid; border-bottom: 1.5px solid; transform: rotate(12deg); }
+    .sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+      clip-path: inset(50%); white-space: nowrap; border: 0; }
+    noscript { position: absolute; inset: 45% 5% auto; text-align: center; color: white; }
+    @media (prefers-reduced-motion: reduce) { .transport { transition: none; } }
+  </style>
+</head>
+<body>
+  <main id="stage">
+    <h1 class="sr">玫瑰星愿</h1>
+    <canvas id="art" aria-hidden="true"></canvas>
+    <button type="button" id="surface" aria-label="与粒子互动"></button>
+    <p id="greeting"></p>
+    <button type="button" id="letter-charm" aria-label="打开信件" aria-controls="letter-reader" hidden></button>
+    <section id="letter-reader" aria-label="信件正文" hidden>
+      <div id="letter-page">
+        <p id="letter-copy"></p>
+        <button type="button" id="letter-close">收起</button>
+      </div>
+      <button type="button" id="letter-skip" aria-label="加速显示正文" hidden></button>
+    </section>
+    <div class="tools" role="group" aria-label="播放控制">
+      <button type="button" id="letter-envelope" aria-label="重新打开信件" aria-controls="letter-reader"></button>
+      <div class="transport">
+        <button type="button" id="replay" aria-label="重播完整演示" title="重播完整演示"><span class="replay-icon" aria-hidden="true"></span></button>
+        <button type="button" id="pause" aria-label="暂停动画" title="暂停动画"><span class="pause-icon" aria-hidden="true"></span></button>
+      </div>
+    </div>
+    <noscript>请用启用了 JavaScript 的浏览器打开这棵树。</noscript>
+  </main>
+  <script>
+    "use strict";
+// ── 画布、空间坐标与光点 ──────────────────────────────
+// 树脚高度为 0，树尖为 1。横向和纵深坐标以树脚半径为单位。
+const TAU = Math.PI * 2;
+const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
+const mix = (a, b, t) => a + (b - a) * t;
+function smooth(low, high, value) {
+  const t = clamp((value - low) / (high - low), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+function randomFrom(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+const blend = (a, b, n) => a.map((v, i) => Math.round(mix(v, b[i], n)));
+const rgb = (c, a = 1) => "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")";
+const ivory = [255, 250, 235];
+function readColor(hex) {
+  const match = /^#?([\da-f]{6})$/i.exec(String(hex).trim());
+  const n = parseInt(match ? match[1] : "ffe0b0", 16);
+  return [n >> 16, (n >> 8) & 255, n & 255];
+}
+
+function softLight(ctx, x, y, rx, ry, tint, strength) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(rx, ry);
+  const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  gradient.addColorStop(0, rgb(tint, strength));
+  gradient.addColorStop(.38, rgb(tint, strength * .55));
+  gradient.addColorStop(1, rgb(tint, 0));
+  ctx.fillStyle = gradient;
+  ctx.fillRect(-1, -1, 2, 2);
+  ctx.restore();
+}
+function makeGlow(tint) {
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 64;
+  const c = tile.getContext("2d");
+  const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, rgb(ivory));
+  g.addColorStop(.075, rgb(blend(tint, ivory, .72), .98));
+  g.addColorStop(.19, rgb(tint, .61));
+  g.addColorStop(.43, rgb(tint, .17));
+  g.addColorStop(1, rgb(tint, 0));
+  c.fillStyle = g;
+  c.fillRect(0, 0, 64, 64);
+  return tile;
+}
+// 一枚笔刷包含细尘、晕光和几粒亮晶。同一片枝层叠印后仍有颗粒感。
+function makeDustBrushes(accent) {
+  const rand = randomFrom(89617);
+  return Array.from({ length: 12 }, (_, variant) => {
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = 64;
+    const c = tile.getContext("2d");
+    const pale = blend(accent, ivory, .76);
+    softLight(c,32,32,30,23,accent,.095 + (variant % 3) * .015);
+    for (let i = 0; i < 61; i++) {
+      const x = 32 + (rand() + rand() + rand() - 1.5) * 24;
+      const y = 32 + (rand() + rand() + rand() - 1.5) * 17;
+      const s = .66 + rand() ** 2 * 2.55;
+      c.fillStyle = rgb(i % 3 ? accent : pale, .34 + .62 * rand());
+      c.fillRect(x, y, s, s);
+    }
+    c.fillStyle = rgb(pale, .94);
+    c.fillRect(31,31,2.45,2.45);
+    return tile;
+  });
+}
+function stamp(ctx, tile, x, y, radius) {
+  ctx.drawImage(tile, x - radius, y - radius, radius * 2, radius * 2);
+}
+
+function makeSpeck(rand) {
+  return {
+    x: 0, y: 0, z: 0, size: .43 + rand() ** 2 * 1.26, phase: rand() * TAU,
+    speed: .8 + rand() * 2.4, tone: Math.floor(rand() * 5),
+    bright: .52 + rand() * .48, gem: rand() < .068,
+    kick: rand() * 2 - 1,
+    brush: Math.floor(rand() * 12), cluster: rand() ** 1.2
+  };
+}
+function project(f, x, y, z, out) {
+  const across = x * f.cos + z * f.sin;
+  const depth = z * f.cos - x * f.sin;
+  out.x = f.cx + across * f.r * (1 + depth * (.055 + f.parallax));
+  out.y = f.base - y * f.h + depth * f.r * (.178 + (.5 - y) * .078 + f.pitch);
+  out.z = depth;
+  return out;
+}
+const pixel = {};
+function drawSpeck(f, p, x, y, z, opacity = 1, grain = 1, paint = f) {
+  if (opacity <= .008) return;
+  const q = project(f, x, y, z, pixel);
+  const near = clamp(.72 + q.z * .28, .34, 1.15);
+  const twinkle = .74 + .26 * Math.sin(f.clock * p.speed + p.phase);
+  const side = Math.max(.70, p.size * f.unit * (.89 + near * .34));
+  const c = f.ctx;
+  const light = clamp(opacity * p.bright * near * (.83 + .26 * twinkle), 0, 1);
+  if (paint.brushes && p.cluster > .18) {
+    c.globalAlpha = Math.min(1, light * (.76 + p.cluster * .24)) * grain;
+    const spread = f.unit * (4.7 + 6.9 * p.cluster);
+    stamp(c, paint.brushes[p.brush], q.x, q.y, spread);
+  }
+  c.globalAlpha = light;
+  c.fillStyle = paint.inks[p.tone];
+  c.fillRect(q.x - side / 2, q.y - side / 2, side, side);
+  if (p.gem && twinkle > .75) {
+    c.globalAlpha *= .88;
+    stamp(c, paint.glow, q.x, q.y, side * (1.65 + twinkle * 2.3));
+    if (p.cluster > .69 && twinkle > .89) gleam(c,q.x,q.y,side * 3.6,paint.inks[3],light * twinkle,.15);
+  }
+}
+
+function gleam(c, x, y, radius, tint, alpha = 1, angle = 0) {
+  if (alpha < .01 || radius < .2) return;
+  c.save();
+  c.globalAlpha = clamp(alpha, 0, 1);
+  c.translate(x, y);
+  c.rotate(angle);
+  c.fillStyle = tint;
+  c.beginPath();
+  c.moveTo(0, -radius);
+  const thin = radius * .042;
+  c.bezierCurveTo(thin,-thin,thin,-thin,radius * .80,0);
+  c.bezierCurveTo(thin,thin,thin,thin,0,radius);
+  c.bezierCurveTo(-thin,thin,-thin,thin,-radius * .80,0);
+  c.bezierCurveTo(-thin,-thin,-thin,-thin,0,-radius);
+  c.fill();
+  c.restore();
+}
+function facetedStar(f, x, y, r, turn, alpha, shades) {
+  if (alpha < .012) return;
+  const c = f.ctx;
+  const stretch = .44 + .56 * Math.abs(Math.cos(turn));
+  const ridge = Math.sin(turn) * r * .25;
+  const points = [];
+  for (let i = 0; i < 10; i++) {
+    const a = i * Math.PI / 5 - Math.PI / 2;
+    const radius = (i % 2 ? .43 : 1) * r;
+    points.push([Math.cos(a) * radius * stretch, Math.sin(a) * radius]);
+  }
+  c.save();
+  c.globalAlpha = alpha;
+  stamp(c, f.glow, x, y, r * 2.65);
+  c.translate(x, y);
+  for (let i = 0; i < 10; i++) {
+    const next = points[(i + 1) % 10];
+    c.fillStyle = shades[(i + (Math.sin(turn) < 0 ? 2 : 0)) % shades.length];
+    c.beginPath();
+    c.moveTo(ridge, -r * .05);
+    c.lineTo(points[i][0], points[i][1]);
+    c.lineTo(next[0], next[1]);
+    c.closePath();
+    c.fill();
+  }
+  c.restore();
+}
+
+// 一条光带分背面和正面绘制，中间插入树身，旋转时保留前后遮挡。
+function makeRibbon(turns, phase, radiusAt, yAt = u => .025 + u * .94) {
+  const points = [];
+  const steps = Math.ceil(Math.abs(turns) * 72);
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps;
+    const a = phase + u * turns * TAU;
+    const r = radiusAt(u);
+    points.push({ x: Math.cos(a) * r, y: yAt(u, a), z: Math.sin(a) * r, u });
+  }
+  return points;
+}
+function drawRibbon(f, points, end, front, width, tint, core, strength) {
+  if (strength < .01 || end <= 0) return;
+  const c = f.ctx;
+  const q = {};
+  let penDown = false;
+  c.beginPath();
+  for (const p of points) {
+    if (p.u > end) break;
+    project(f, p.x, p.y, p.z, q);
+    if ((q.z >= 0) !== front) { penDown = false; continue; }
+    if (penDown) c.lineTo(q.x, q.y);
+    else c.moveTo(q.x, q.y);
+    penDown = true;
+  }
+  c.lineCap = "round";
+  c.strokeStyle = tint;
+  c.lineWidth = width * f.unit * 4;
+  c.globalAlpha = strength * (front ? .12 : .033);
+  c.stroke();
+  c.lineWidth = Math.max(.48, width * f.unit);
+  c.globalAlpha = strength * (front ? .84 : .21);
+  c.stroke();
+  c.lineWidth = Math.max(.4, width * f.unit * .39);
+  c.strokeStyle = core;
+  c.globalAlpha = strength * (front ? .87 : .15);
+  c.stroke();
+  c.globalAlpha = 1;
+}
+
+function paintSky(f, scene) {
+  const { w, height, cx, base, r, h } = f;
+  const tile = document.createElement("canvas");
+  const scale = Math.min(f.dpr, 1.45);
+  tile.width = Math.ceil(w * scale);
+  tile.height = Math.ceil(height * scale);
+  const c = tile.getContext("2d", { alpha: false });
+  c.scale(tile.width / w, tile.height / height);
+  const sky = scene.sky;
+  const rand = randomFrom(scene.seed + 23);
+  c.fillStyle = sky.base;
+  c.fillRect(0, 0, w, height);
+  softLight(c, cx, base - h * .46, Math.max(r * 2.65, w * .39), h * 1.02, sky.air, .38);
+  softLight(c, cx - r * .67, base - h * .27, r * 1.53, h * .48, sky.air, .20);
+  softLight(c, cx + r * .42, base - h * .83, r * 1.8, h * .41, sky.air, .18);
+  const stars = Math.round(clamp(w * height / 2650, 78, 560) * sky.stars);
+  for (let i = 0; i < stars; i++) {
+    const x = rand() * w, y = rand() * height;
+    const size = .35 + rand() ** 3 * 1.05;
+    c.fillStyle = rgb(i % 5 ? sky.star : ivory, .15 + rand() * .47);
+    c.beginPath(); c.arc(x, y, size, 0, TAU); c.fill();
+    if (i % 38 === 2) gleam(c, x, y, size * 3.35, rgb(sky.star), .42);
+  }
+  if (scene.backdrop) scene.backdrop(c, f, rand);
+  return tile;
+}
+// 地面星尘用树脚半径作单位。只生成一次坐标；镜头、自转和拖动都走树身的投影。
+function makeGroundArc(start,end) {
+  const steps=Math.ceil((end-start)*14);
+  return Array.from({length:steps+1},(_,i)=>{
+    const a=mix(start,end,i/steps);
+    return {x:Math.cos(a),z:Math.sin(a)};
+  });
+}
+function makeGround(scene) {
+  const {sky}=scene, rand=randomFrom(scene.seed+193);
+  const groups=[sky.star,ivory].flatMap(tint=>
+    Array.from({length:6},(_,i)=>({ink:rgb(tint,.13+i*.095),points:[]})));
+  const arcs=[], glints=[];
+  sky.rings.forEach((radius,i)=>{
+    const clusters=Array.from({length:3},()=>rand()*TAU);
+    for (const a of clusters) {
+      glints.push({x:radius*Math.cos(a),z:radius*Math.sin(a),size:1.2+rand()*.87});
+    }
+    if (sky.spread<.10) {
+      arcs.push({radius,points:makeGroundArc(.1+i*.47,Math.PI*(1.88-i*.06)),
+        ink:rgb(sky.star,.12/(1+i*.3))});
+    }
+    const total=Math.round(220+radius*175);
+    for (let j=0;j<total;j++) {
+      // 少量密集的星点给每一圈留下可以跟随的亮斑。
+      const angle=j%7===0 ? clusters[j%3]+(rand()+rand()-1)*.16 : rand()*TAU;
+      const r=radius+(rand()-.5)*sky.spread*(1+i*.15);
+      const light=(.12+rand()*.48)*(1-i*.075);
+      const index=clamp(Math.round((light-.13)/.095),0,5)+(rand()>.83 ? 6 : 0);
+      groups[index].points.push({x:Math.cos(angle)*r,z:Math.sin(angle)*r,
+        offset:(rand()-.5)*2.3,size:.48+rand()**2*1.24});
+    }
+  });
+  const haze=document.createElement("canvas");
+  haze.width=192; haze.height=48;
+  softLight(haze.getContext("2d"),96,24,96,24,sky.air,.40);
+  return {groups,arcs,glints,haze,ink:rgb(sky.star)};
+}
+function groundLevel(f) { return -.085*f.r/f.h; }
+function drawGroundArc(f,level,radius,points) {
+  const c=f.ctx, q={};
+  c.beginPath();
+  for (let i=0;i<points.length;i++) {
+    const p=points[i];
+    project(f,p.x*radius,level,p.z*radius,q);
+    if (i) c.lineTo(q.x,q.y); else c.moveTo(q.x,q.y);
+  }
+  c.stroke();
+}
+function drawGround(f,yaw=f.yaw) {
+  const view=yaw===f.yaw ? f : {...f,cos:Math.cos(yaw),sin:Math.sin(yaw)};
+  const c=f.ctx, ground=f.ground, level=groundLevel(f), q={};
+  c.save();
+  c.globalAlpha=1;
+  c.drawImage(ground.haze,f.cx-f.r*1.72,f.base-f.r*.17,f.r*3.44,f.r*.54);
+  c.lineWidth=.69*f.unit;
+  for (const arc of ground.arcs) {
+    c.strokeStyle=arc.ink;
+    drawGroundArc(view,level,arc.radius,arc.points);
+  }
+  for (const group of ground.groups) {
+    c.fillStyle=group.ink;
+    c.beginPath();
+    for (const p of group.points) {
+      project(view,p.x,level,p.z,q);
+      const size=p.size*f.unit;
+      c.rect(q.x-size*.5,q.y+(p.offset-p.size*.37)*f.unit,size,size*.74);
+    }
+    c.fill();
+  }
+  for (const p of ground.glints) {
+    project(view,p.x,level,p.z,q);
+    const size=p.size*f.unit, light=.60+.16*clamp(q.z,-1,1);
+    c.globalAlpha=light; stamp(c,f.glow,q.x,q.y,size*2.45);
+    gleam(c,q.x,q.y,size*1.85,ground.ink,light,.2);
+  }
+  c.restore();
+}
+function makeSnow(rand, count) {
+  return Array.from({ length: count }, () => ({
+    x: rand(), y: rand(), phase: rand() * TAU, speed: .5 + rand(),
+    radius: .48 + rand() ** 3 * 1.85, alpha: .14 + rand() * .38
+  }));
+}
+function snowPosition(f, p, drift, out) {
+  out.x = p.x * f.w + Math.sin(f.clock * .22 * p.speed + p.phase) * 10 * f.unit;
+  out.y = ((p.y * (f.height + 24) + f.clock * drift * p.speed) % (f.height + 24)) - 12;
+  return out;
+}
+function drawSnow(f, snow, scene) {
+  const c = f.ctx, q = {};
+  c.fillStyle = rgb(scene.sky.star);
+  for (const p of snow) {
+    q.lockAlpha=1;
+    snowPosition(f,p,scene.drift,q);
+    if (p.frozen) holdFlake(f,p,q);
+    const {x,y} = q;
+    const radius = p.radius * f.unit;
+    c.globalAlpha=p.alpha*(.85+.15*Math.sin(p.phase+f.clock*.9))*q.lockAlpha;
+    c.beginPath(); c.arc(x, y, radius * .62, 0, TAU); c.fill();
+    if (p.radius > 1.91) stamp(c, f.glow, x, y, radius * 2.5);
+  }
+  c.globalAlpha = 1;
+}
+// ── 可复用的粒子特效。时间和视角由播放器统一传入。 ──────────
+function makeComet(rand, count, tint, highlight) {
+  const grains = Array.from({ length: count }, () => ({
+    offset: rand(), x: (rand() - .5) * 2, y: (rand() - .5) * 2,
+    phase: rand() * TAU, size: .44 + rand() ** 2 * 1.25, hot: rand() > .68
+  }));
+  return { grains, tint: rgb(tint), core: rgb(highlight), glow: makeGlow(tint) };
+}
+function projectRibbonAt(f, route, u, out) {
+  const index = clamp(u, 0, 1) * (route.length - 1);
+  const a = route[Math.floor(index)], b = route[Math.min(route.length - 1, Math.floor(index) + 1)];
+  const k = index % 1;
+  return project(f, mix(a.x,b.x,k), mix(a.y,b.y,k), mix(a.z,b.z,k), out);
+}
+// sample(u, out) 返回屏幕位置和纵深。彗核、轨迹和四散的细尘共用同一路径。
+function drawComet(f, comet, head, span, sample, intensity) {
+  if (intensity < .012) return;
+  const c = f.ctx, q = {}, prev = {};
+  c.save();
+  c.globalCompositeOperation = "lighter";
+  c.lineCap = "round";
+  sample(head,prev);
+  for (let i = 1; i <= 25; i++) {
+    const lag = i / 25, u = head - span * lag;
+    sample(u,q);
+    const near = clamp(.76 + q.z * .38,.24,1);
+    c.globalAlpha = intensity * (1 - lag) ** 1.3 * near;
+    c.strokeStyle = i < 6 ? comet.core : comet.tint;
+    c.lineWidth = f.unit * (.4 + 1.45 * (1 - lag));
+    c.beginPath(); c.moveTo(prev.x,prev.y); c.lineTo(q.x,q.y); c.stroke();
+    prev.x = q.x; prev.y = q.y;
+  }
+  for (const p of comet.grains) {
+    const lag = (p.offset + f.clock * .29) % 1;
+    sample(head - span * lag, q);
+    const width = f.unit * (1.6 + 11 * lag ** .8);
+    const x = q.x + (p.x + .19 * Math.sin(p.phase + lag * 5)) * width;
+    const y = q.y + (p.y + .34 * lag) * width;
+    c.globalAlpha = intensity * (.18 + .78 * (1 - lag)) * clamp(.78 + q.z * .38,.25,1);
+    c.fillStyle = p.hot ? comet.core : comet.tint;
+    const size = p.size * f.unit;
+    c.fillRect(x,y,size,size);
+  }
+  sample(head,q);
+  const near = clamp(.78 + q.z * .36,.25,1);
+  c.globalAlpha = intensity * near;
+  stamp(c,comet.glow,q.x,q.y,14 * f.unit);
+  gleam(c,q.x,q.y,8 * f.unit,comet.core,intensity * near,.19);
+  c.restore();
+}
+
+// 有正反面的飘落物沿不同半径绕树。纹理只生成一次。
+function makeFallingField(rand, count, tiles, size, fallSpeed) {
+  const flakes = Array.from({length:count}, () => ({
+    start: rand(), angle: rand() * TAU, speed: fallSpeed * (.59 + rand() * .78),
+    orbit: .58 + rand() * .94, sway: .15 + rand() * .51, roll: rand() * TAU,
+    turn: (rand() - .5) * 1.65, size: size * (.42 + rand() ** 2 * 1.03),
+    tile: tiles[Math.floor(rand() * tiles.length)]
+  }));
+  return flakes;
+}
+function fallingPosition(f, p, q) {
+  const fall = (p.start + f.clock * p.speed) % 1;
+  const angle = p.angle + fall * TAU * p.sway + .16 * Math.sin(f.clock * .47 + p.roll);
+  const orbit = p.orbit * (.79 + fall * .29);
+  project(f,Math.cos(angle)*orbit,1.13-fall*1.18,Math.sin(angle)*orbit,q);
+  q.fall=fall; q.angle=angle; q.turn=p.roll+f.clock*p.turn;
+  return q;
+}
+// 雪先悬停，碎裂时淡出原雪片，最后接回落雪轨迹。碎片从锁定的位置发射。
+function holdFlake(f,p,q) {
+  const lock=p.frozen, age=f.clock-lock.at, ease=smooth(.91,1.72,age);
+  if (ease>=1) { p.frozen=null; return; }
+  q.x=mix(lock.x*f.w,q.x,ease); q.y=mix(lock.y*f.height,q.y,ease);
+  q.lockAlpha=1-smooth(.47,.60,age)+smooth(1.06,1.72,age);
+  if (lock.z!==undefined) {
+    q.z=mix(lock.z,q.z,ease); q.turn=mix(lock.turn,q.turn,ease);
+    q.angle=mix(lock.angle,q.angle,ease); q.fall=mix(lock.fall,q.fall,ease);
+  }
+}
+function drawFallingField(f, flakes, front, intensity) {
+  if (intensity < .01) return;
+  const c = f.ctx, q = {};
+  c.save();
+  for (const p of flakes) {
+    q.lockAlpha=1;
+    fallingPosition(f,p,q);
+    if (p.frozen) holdFlake(f,p,q);
+    const {fall,angle,turn}=q;
+    if ((q.z >= 0) !== front) continue;
+    const fade = smooth(0,.085,fall) * (1 - smooth(.87,1,fall));
+    c.globalAlpha=intensity*fade*(front?.88:.36)*q.lockAlpha;
+    const radius = p.size * f.unit * clamp(.97 + q.z * .20,.68,1.24);
+    const fold = .38 + .62 * Math.abs(Math.cos(turn * .82 + angle));
+    c.save();
+    c.translate(q.x,q.y); c.rotate(turn);
+    c.drawImage(p.tile,-radius * fold,-radius,radius * 2 * fold,radius * 2);
+    c.restore();
+  }
+  c.restore();
+}
+
+function makeTouchSparks(rand, count, accent, second) {
+  const colors = [rgb(accent),rgb(second),rgb(blend(accent,ivory,.88))];
+  const sparks = Array.from({length:count}, (_, i) => ({
+    angle: rand() * TAU, distance: .23 + rand() ** .72 * .90, bend: (rand() - .5) * .65,
+    delay: rand() * .20, life: .70 + rand() * .49, drop: rand() * .27,
+    size: .6 + rand() ** 2 * 1.55, color: colors[i % 3]
+  }));
+  return { sparks, glow: makeGlow(second), core: colors[2] };
+}
+function drawTouchSparks(f, effect, age, origin) {
+  if (age === null || age > 1.42) return;
+  const c = f.ctx, x = origin.x * f.w, y = origin.y * f.height;
+  c.save(); c.globalCompositeOperation = "lighter"; c.lineCap = "round";
+  for (const p of effect.sparks) {
+    const life = (age - p.delay) / p.life;
+    if (life <= 0 || life >= 1) continue;
+    const t = 1 - (1 - life) ** 2.7, prev = Math.max(0,life - .052);
+    const reach = f.rest.r * .38;
+    const d = t * p.distance * reach, old = (1 - (1 - prev) ** 2.7) * p.distance * reach;
+    const a = p.angle + life * p.bend, b = p.angle + prev * p.bend;
+    const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d + life * life * p.drop * reach;
+    const alpha = smooth(0,.08,life) * (1 - smooth(.27,1,life));
+    c.globalAlpha = alpha * .67; c.strokeStyle = p.color; c.lineWidth = p.size * f.unit * .70;
+    c.beginPath(); c.moveTo(x + Math.cos(b)*old,y + Math.sin(b)*old + prev*prev*p.drop*reach);
+    c.lineTo(px,py); c.stroke();
+    if (p.size > 1.45) {
+      c.globalAlpha = alpha; stamp(c,effect.glow,px,py,p.size * f.unit * 2.1);
+    }
+  }
+  const glint = 1 - smooth(.04,.42,age);
+  c.globalAlpha = glint * .77; stamp(c,effect.glow,x,y,15*f.unit);
+  gleam(c,x,y,14*f.unit,effect.core,glint,.22);
+  c.restore();
+}
+
+// 三层纵深的迎面星尘。镜头穿过粒子时，近处的轨迹比远处拉得更长。
+function makePassage(rand, accent, light) {
+  const grains = Array.from({length:258}, () => ({
+    a:rand()*TAU, r:.17+Math.sqrt(rand())*1.9, depth:rand(), side:rand()-.5,
+    speed:.7+rand()*.65, size:.45+rand()**2*1.7, warm:rand()>.57
+  }));
+  return {grains, ink:rgb(accent), light:rgb(light), glow:makeGlow(accent)};
+}
+function drawPassage(f, field) {
+  if (f.shot>=.90) return;
+  const c=f.ctx, fade=1-smooth(.44,.90,f.shot), u=f.shot;
+  const vanX=f.w*(.50+.135*Math.sin(u*TAU)), vanY=f.height*(.49+.095*Math.cos(u*4.5));
+  const span=Math.min(f.w*.73,f.height*.66);
+  c.save(); c.globalCompositeOperation="lighter"; c.lineCap="round";
+  for (const p of field.grains) {
+    const z=1-((p.depth+u*p.speed*1.48)%1), perspective=.43/(.12+z*1.6);
+    const a=p.a+.43*u+.13*Math.sin(p.side*5+u*3);
+    const dx=Math.cos(a)*span*p.r*perspective, dy=Math.sin(a)*span*p.r*perspective;
+    const x=vanX+dx, y=vanY+dy, near=1-z;
+    if (x < -16 || x > f.w+16 || y < -16 || y > f.height+16) continue;
+    const power=fade*smooth(0,.18,near)*(.24+.72*near);
+    c.globalAlpha=power; c.strokeStyle=p.warm?field.light:field.ink;
+    c.lineWidth=(.40+p.size*perspective*.60)*f.rest.unit;
+    const stretch=.006+.09*near**4;
+    c.beginPath(); c.moveTo(x-dx*stretch,y-dy*stretch); c.lineTo(x,y); c.stroke();
+    if (near>.64 && p.warm) stamp(c,field.glow,x,y,(2+6.8*near)*f.rest.unit);
+  }
+  c.restore();
+}
+// ── 玫瑰星愿：同一组粒子在心形和树形之间流动 ──────────────
+function makePetal(light, base, rim) {
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 80;
+  const c = tile.getContext("2d");
+  const silk = c.createLinearGradient(16,14,59,68);
+  silk.addColorStop(0,rgb(rim)); silk.addColorStop(.20,rgb(light));
+  silk.addColorStop(.57,rgb(base)); silk.addColorStop(.81,rgb(blend(base,[76,12,51],.48)));
+  silk.addColorStop(1,rgb(rim));
+  c.fillStyle = silk;
+  c.beginPath(); c.moveTo(62,66);
+  c.bezierCurveTo(53,59,19,56,13,32); c.bezierCurveTo(7,14,19,9,30,15);
+  c.bezierCurveTo(42,13,51,12,56,22); c.bezierCurveTo(67,37,56,55,62,66); c.fill();
+  c.beginPath(); c.moveTo(15,26); c.bezierCurveTo(24,42,45,37,62,66);
+  c.strokeStyle = rgb(rim,.75); c.lineWidth = 1.6; c.stroke();
+  c.beginPath(); c.moveTo(16,20); c.quadraticCurveTo(21,13,30,17);
+  c.strokeStyle = rgb(ivory,.84); c.lineWidth = 1.55; c.stroke();
+  return tile;
+}
+// 光核在左、尾端在右。宽幅色晕包住细亮芯，末段分成两缕渐隐的光丝。
+function makeMeteorPaint(hue) {
+  const tile=document.createElement("canvas");
+  tile.width=320; tile.height=48;
+  const c=tile.getContext("2d"), mid=tile.height/2;
+  const tint=c.createLinearGradient(0,0,tile.width,0);
+  tint.addColorStop(0,rgb(blend(hue,[255,249,246],.66)));
+  tint.addColorStop(.18,rgb(hue,.98)); tint.addColorStop(.55,rgb(hue,.69));
+  tint.addColorStop(.83,rgb(hue,.26)); tint.addColorStop(1,rgb(hue,0));
+  c.fillStyle=tint;
+  for (const [width,alpha] of [[22,.12],[12,.24],[5.3,.56],[2.45,.94]]) {
+    c.globalAlpha=alpha; c.beginPath(); c.moveTo(0,mid);
+    c.bezierCurveTo(10,mid-width,118,mid-width*.41,320,mid);
+    c.bezierCurveTo(122,mid+width*.37,8,mid+width,0,mid); c.fill();
+  }
+  c.strokeStyle=tint; c.globalAlpha=.31; c.lineWidth=1.3;
+  for (const side of [-1,1]) {
+    c.beginPath(); c.moveTo(8,mid);
+    c.bezierCurveTo(86,mid+2*side,179,mid+10*side,250,mid+7*side);
+    c.quadraticCurveTo(288,mid+6*side,319,mid+11*side); c.stroke();
+  }
+  const mist=document.createElement("canvas");
+  mist.width=80; mist.height=40;
+  softLight(mist.getContext("2d"),40,20,40,20,hue,.59);
+  return {tail:tile,mist,glow:makeGlow(hue),ink:rgb(hue)};
+}
+function createScene(accent, count, treeAccent = accent) {
+  const seed = 271211, rand = randomFrom(seed);
+  const pearl=blend(accent,[250,243,248],.80), gold=blend(accent,[255,222,166],.84);
+  const white=blend(pearl,[248,245,246],.58);
+  const treePearl = blend(treeAccent, ivory, .64);
+  const treeTint = rgb(treeAccent), treeCore = rgb(treePearl);
+  // 变形时按每颗粒子的进度选取颜色，笔刷只在场景创建时生成。
+  const materials = [0, .25, .5, .75, 1].map(amount => {
+    const body = blend(accent, treeAccent, amount);
+    const crown = blend(pearl, treePearl, amount);
+    const shadow = blend([99, 35, 81], [113, 81, 43], amount);
+    const tones = [blend(body, shadow, .54), body, blend(body, crown, .44), crown, blend(white, ivory, amount)];
+    const inks = tones.map(tone => rgb(tone));
+    return {
+      body: { inks, brushes: makeDustBrushes(body), glow: makeGlow(body) },
+      crown: { inks, brushes: makeDustBrushes(crown), glow: makeGlow(crown) }
+    };
+  });
+  const pearlGlow = materials[0].crown.glow;
+  const lampColor=[255,231,179], lampGlow=makeGlow([255,222,161]);
+  const lampInk=rgb(lampColor), lampCore=rgb([255,250,222]);
+  const radiusAt = u => Math.pow(1 - u, .86);
+  const turns = 3.45, phase = 1.65;
+  const ribbon = makeRibbon(turns, phase, u => radiusAt(u) * 1.045);
+  const hem = makeRibbon(turns, phase + .105, u => radiusAt(u) * (1.065 + .038 * Math.sin(u * TAU * 4)),
+    u => .037 + u * .931);
+  const tint = rgb(accent), thread = rgb(gold), core = rgb(pearl);
+  const fx = randomFrom(seed + 705);
+  const plum = blend(accent,[116,22,82],.64);
+  const petalTiles = [makePetal(pearl,accent,pearl),makePetal(accent,plum,pearl),
+    makePetal(gold,blend(gold,accent,.45),ivory)];
+  const petals = makeFallingField(fx,Math.round(17+count/124),petalTiles,8.2,.071);
+  const roseComet = makeComet(fx,Math.round(43 + count / 64),accent,pearl);
+  const goldComet = makeComet(fx,Math.round(34 + count / 82),gold,ivory);
+  const orbit = makeRibbon(2.32,-1.10,u => (1-u) ** .76 * 1.17 + .046);
+  const outer = makeRibbon(-1.90,2.18,u => (1-u) ** .73 * 1.085 + .043);
+  const dust=[], roseGrains=[], pearlGrains=[], material=randomFrom(seed+227);
+  const heartCurve = a => ({
+    x: Math.sin(a) ** 3, y: (13 * Math.cos(a) - 5 * Math.cos(2*a) - 2 * Math.cos(3*a) - Math.cos(4*a)) / 16 + .14
+  });
+  const boundary=[{length:0,...heartCurve(0)}];
+  for (let i=1;i<=320;i++) {
+    const prev=boundary[i-1], next=heartCurve(i*TAU/320);
+    boundary.push({...next,length:prev.length+Math.hypot(next.x-prev.x,next.y-prev.y)});
+  }
+  const rimPoints=Array.from({length:640},(_,i)=>{
+    const distance=boundary[320].length*i/640;
+    const hi=boundary.findIndex(p=>p.length>=distance), a=boundary[Math.max(0,hi-1)], b=boundary[hi];
+    const k=(distance-a.length)/Math.max(.00001,b.length-a.length);
+    return {x:mix(a.x,b.x,k),y:mix(a.y,b.y,k)};
+  });
+  for (let i = 0; i < count; i++) {
+    const p = makeSpeck(rand);
+    // 上枝多分一些细尘，宽阔的下摆仍有一半采样向树脚集中。
+    const heightSample=rand(), stratum=i%8;
+    const u=stratum<2 ? Math.sqrt(heightSample) : stratum<4 ? heightSample : 1-Math.sqrt(heightSample);
+    const band = rand() < .26;
+    const a = band ? phase + u * turns * TAU + (rand() - .5) * .78 : rand() * TAU;
+    const pleat = .5 + .5 * Math.cos(u * TAU * 7 + .75 * Math.sin(3 * a) + a * .56);
+    let r = radiusAt(u) * (.56 + .38 * pleat ** .72 + rand() * .09);
+    if (band) r = radiusAt(u) * (1.015 + (rand() - .5) * .08);
+    p.x = Math.cos(a) * r;
+    p.z = Math.sin(a) * r;
+    p.y = .025 + u * .94 - (band ? 0 : .016 * (1 - u) * Math.cos(a * 3));
+    if (!band && i%3!==0 && (u<.82 || i%2===0)) {
+      const tier = Math.floor(u * 8) / 8;
+      const tip = 1 - rand() ** 1.75;
+      const lobe = Math.cos(a * 5 + tier * 17);
+      const edge = radiusAt(tier) * (.36 + .62 * tip) * (.97 + .052 * lobe);
+      p.x = edge * Math.cos(a); p.z = edge * Math.sin(a);
+      p.y = .046 + tier * .931 + .11 * (1 - tip) ** 1.3 + .017 * Math.sin(a * 3 + tier * 21)
+        + .019 * tip * lobe + (rand() - .5) * .016;
+      if (tip > .74) { p.bright = .76 + rand() * .24; p.tone = i % 3 ? 2 : 3; }
+    }
+    p.y+=.025*smooth(.81,.98,u);
+    p.ribbonU=band ? u : -1;
+    if (band) { p.tone = rand() < .64 ? 4 : 3; p.bright = .65 + .35 * rand(); }
+    const edge = rand() < .47;
+    if (edge) {
+      const rim=rimPoints[Math.floor(rand()*rimPoints.length)], inset=1.052+(rand()-.5)*.053;
+      p.hx=rim.x*inset; p.hy=rim.y*inset;
+    } else {
+      let x,y,angle;
+      do {
+        x=rand()*2-1; y=rand()*1.86-.93; angle=Math.asin(Math.cbrt(x));
+      } while (y>heartCurve(angle).y || y<heartCurve(Math.PI-angle).y);
+      p.hx=x*1.047; p.hy=y*1.047;
+    }
+    const hx=clamp(p.hx/1.052,-1,1), angle=Math.asin(Math.cbrt(hx));
+    const ceiling=heartCurve(angle).y, floor=heartCurve(Math.PI-angle).y;
+    const at=clamp((p.hy/1.052-floor)/Math.max(.001,ceiling-floor),0,1);
+    const thickness=.56*(1-hx*hx)**.58*Math.sin(Math.PI*at)**.64;
+    p.hz=edge?(rand()-.5)*.085:(rand()<.5?-1:1)*thickness*(.56+.44*rand());
+    p.edge = edge;
+    const crown=smooth(.43,.92,p.y);
+    const pale=material()<.075+.69*crown+.08*smooth(.22,.87,p.hy)+(band?.10:0);
+    if (pale) {
+      p.tone=material()<.50+crown*.30 ? 4 : 3;
+      p.bright=.14+.76*p.bright;
+    } else if (p.tone===4) p.tone=2;
+    p.crown=crown; p.size*=1-.19*crown;
+    p.delay=0;
+    dust.push(p);
+    (pale?pearlGrains:roseGrains).push(p);
+  }
+  // 灯锚在真实枝点上，变形时跟着同一颗粒子飞到爱心中的位置。
+  const lamps=[], lampCount=Math.round(6+count*.0054);
+  for (let i=0;i<lampCount;i++) {
+    const u=.065+.83*(i+.5)/lampCount, a=phase+i*2.39996, r=radiusAt(u)*.94;
+    const x=Math.cos(a)*r, z=Math.sin(a)*r, y=.025+.94*u;
+    let best, distance=Infinity;
+    for (const p of dust) {
+      const d=(p.x-x)**2+(p.z-z)**2+5*(p.y-y)**2;
+      if (!p.lamp && d<distance) { best=p; distance=d; }
+    }
+    best.lamp={size:1.50+material()*.85, phase:material()*TAU};
+    lamps.push(best.lamp);
+  }
+  function drawLamps(f,tree,visibility) {
+    const c=f.ctx;
+    c.save();
+    for (const lamp of lamps) {
+      const near=smooth(-.64,.30,lamp.z);
+      const breathe=.84+.16*Math.sin(f.clock*1.43+lamp.phase);
+      const light=visibility*(.68+.32*tree)*(.29+.71*near)*breathe;
+      const r=f.unit*lamp.size*(.94+.18*near);
+      c.globalAlpha=light; stamp(c,lampGlow,lamp.x,lamp.y,r*5.5);
+      c.fillStyle=lampInk; c.beginPath(); c.arc(lamp.x,lamp.y,r,0,TAU); c.fill();
+      c.fillStyle=lampCore; c.beginPath(); c.arc(lamp.x-r*.08,lamp.y-r*.10,r*.59,0,TAU); c.fill();
+      gleam(c,lamp.x,lamp.y,r*3.05,lampCore,light*(.33+.37*near),.20);
+    }
+    c.restore();
+  }
+  const heartLine = Array.from({ length: 201 }, (_, i) => heartCurve(i / 200 * TAU));
+  const threads = Array.from({ length: 42 }, (_, i) => {
+    const x = -.974 + 1.948 * (i + rand() * .7) / 42;
+    const angle = Math.asin(Math.cbrt(x));
+    const upper = heartCurve(angle).y, lower = heartCurve(Math.PI-angle).y;
+    return { x, top: Math.max(upper,lower), bottom: mix(Math.max(upper,lower), Math.min(upper,lower), .26 + rand() * .72),
+      phase: rand(), speed: .09 + rand() * .12 };
+  });
+  const shells = Array.from({ length: 104 }, (_, i) => {
+    const angle = i / 104 * TAU + fx() * .06, ring = i % 3;
+    return { angle, reach: (.53 + ring*.22 + .21*Math.cos(angle*5 + ring*.74))*(.86 + fx()*.26),
+      speed: .73 + fx() * .49, curl: (fx() - .5) * .58, pale: fx() > .63, split: i % 7 === 2 };
+  });
+  function firework(f, t, start, side, scale) {
+    const age = (t - start) / 2.08;
+    if (age <= 0 || age >= 1) return;
+    const light = smooth(0,.14,age) * (1 - smooth(.51,1,age));
+    const x = f.cx + side * Math.min(f.r * 1.13, f.w * .305);
+    const y = f.base - f.h * (side > 0 ? .80 : .90);
+    const r = f.r * .405 * scale, c = f.ctx;
+    const glow = side < 0 ? roseComet.glow : goldComet.glow;
+    c.save(); c.globalCompositeOperation = "lighter"; c.lineCap = "round";
+    c.globalAlpha = light*.17; stamp(c,glow,x,y,r*.86);
+    for (const s of shells) {
+      c.strokeStyle = s.pale ? core : side < 0 ? tint : thread;
+      c.lineWidth = (s.pale ? .80 : .57) * f.unit;
+      c.beginPath();
+      for (let k = 0; k < 5; k++) {
+        const v = Math.max(0,age - (4-k) * .039);
+        const d = r * s.reach * (1 - (1-v) ** 3.15), a = s.angle + s.curl * v;
+        const px = x + Math.cos(a)*d, py = y + Math.sin(a)*d + v*v*r*.40*s.speed;
+        if (k) c.lineTo(px,py); else c.moveTo(px,py);
+        if (k === 4) {
+          c.globalAlpha = light; stamp(c,glow,px,py,(s.pale ? 4.4 : 2.9)*f.unit);
+          if (s.split && age>.25) {
+            const fork=(age-.25)*r*.37;
+            for (const sign of [-1,1]) {
+              const b=a+sign*.84;
+              stamp(c,glow,px+Math.cos(b)*fork,py+Math.sin(b)*fork+age*fork*.25,2.25*f.unit);
+            }
+          }
+        }
+      }
+      c.globalAlpha = light * .76; c.stroke();
+    }
+    c.restore();
+  }
+  const skyRand=randomFrom(seed+1883), grainRand=randomFrom(seed+1884);
+  const meteorTints=[white,blend(accent,white,.43),blend(gold,white,.44)];
+  const meteorPaint=meteorTints.map(makeMeteorPaint);
+  const waveSpacing=2.65, waveCount=12, skyPeriod=waveCount*waveSpacing;
+  const meteors=[];
+  for (let wave=0;wave<waveCount;wave++) {
+    const members=wave%3===1 ? 3 : 2, spacing=.32+skyRand()*.20;
+    for (let i=0;i<members;i++) {
+      // 近景的长流星隔一阵才出现一次，交替从树梢左右的留白划过。
+      const lead=wave%2===0 && i===(wave/2)%members;
+      const depth=lead ? .84+.16*skyRand() : .12+.52*skyRand();
+      const angle=(lead ? .15 : .21)+(lead ? .12 : .23)*skyRand();
+      const flight=1.26+.52*depth+.24*skyRand(), trainLife=.69+.45*depth;
+      const travel=.46+.38*depth+.08*skyRand();
+      const x=lead ? (wave%4===0 ? .25 : .73)+.065*skyRand() : (i+.14+.72*skyRand())/members;
+      const y=lead ? .12+.18*skyRand() : .075+.45*skyRand()**1.32;
+      const paint=meteorPaint[i===1 && wave%3===0 ? 2 : (wave+i)%3===0 ? 1 : 0];
+      const total=Math.round((29+51*depth)*(.73+.27*count/4600));
+      const packets=Math.ceil(total/4), phase=skyRand(), wake=[];
+      let duration=flight+trainLife;
+      for (let j=0;j<packets;j++) {
+        const born=flight*(.025+.93*(j+.18+.57*grainRand())/packets);
+        const life=1.32+.75*depth+.37*grainRand(), roll=phase*TAU+born/flight*7.4;
+        const grains=Array.from({length:Math.min(4,total-j*4)},()=>({
+          delay:flight/packets*.38*grainRand(), life:life*(.80+.29*grainRand()),
+          side:grainRand()*2-1, carry:.034+.087*grainRand(),size:.58+1.56*grainRand()**2
+        }));
+        wake.push({born,life,roll,grains});
+        duration=grains.reduce((end,p)=>Math.max(end,born+p.delay+p.life),Math.max(duration,born+life));
+      }
+      meteors.push({at:wave*waveSpacing+i*spacing+skyRand()*.14,flight,trainLife,duration,depth,
+        angle,dx:Math.cos(angle),dy:Math.sin(angle),x,y,travel,paint,wake,phase});
+    }
+  }
+  // 在当前投影中给主体留出柔和的暗部，变形时在两个轮廓之间平滑过渡。
+  function meteorSkyLight(f,m,tree,along) {
+    const x=m.x*f.w+along*m.dx-f.cx, y=m.y*f.height-along*m.dy;
+    const u=clamp((f.base-y)/f.h,0,1), edge=f.r*(.12+radiusAt(u));
+    const top=f.base-f.h, feather=f.r*.31;
+    const canopy=(1-smooth(edge,edge+feather,Math.abs(x)))*
+      smooth(top-feather,top+feather*.40,y)*(1-smooth(f.base,f.base+feather,y));
+    const heartDistance=Math.hypot(x/(f.r*1.10),(y-f.base+f.h*.51)/f.r);
+    const heart=1-smooth(.89,1.35,heartDistance);
+    return 1-.66*mix(heart,canopy,tree);
+  }
+  // 每一粒余尘在星核经过时释放，随后只带少量前冲速度。位置和淡出都取自播放时钟。
+  function drawMeteorDust(f,m,tree,elapsed,travel,speed,fan) {
+    const c=f.ctx, unit=f.rest.unit;
+    c.fillStyle=m.paint.ink;
+    for (const packet of m.wake) {
+      const age=elapsed-packet.born;
+      if (age<=0) continue;
+      const origin=(.5-packet.born/m.flight)*travel;
+      const skyLight=meteorSkyLight(f,m,tree,origin);
+      const v=Math.min(1,age/packet.life), curl=fan*.27*v*Math.sin(packet.roll+2.45*v);
+      if (v<1) {
+        const x=origin-speed*.050*(1-Math.exp(-2.55*age));
+        const rx=travel/m.wake.length*(.94+.48*v), ry=unit*1.35+fan*(.040+.19*v);
+        c.globalAlpha=smooth(0,.14,age)*(1-smooth(.10,1,v))*(.12+.095*m.depth)*skyLight;
+        c.drawImage(m.paint.mist,x-rx,curl-ry,rx*2,ry*2);
+      }
+      for (const p of packet.grains) {
+        const lived=age-p.delay;
+        if (lived<=0 || lived>=p.life) continue;
+        const progress=lived/p.life, opening=progress*(1.47-.47*progress);
+        const along=origin-speed*(p.delay+p.carry*(1-Math.exp(-2.55*lived)));
+        const cross=curl+fan*opening*p.side+unit*3.5*progress*progress;
+        const light=smooth(0,.10,lived)*(1-smooth(.11,1,progress))*(.44+.29*m.depth)*skyLight;
+        const size=unit*p.size*(.67+.38*m.depth)*(1-.25*progress);
+        if (p.size>1.48) {
+          c.globalAlpha=light*.72;
+          stamp(c,m.paint.glow,along,cross,size*(2.36+.35*(1-progress)));
+        }
+        c.globalAlpha=light; c.fillRect(along-size*.72,cross-size*.40,size*(1.55-.41*progress),size*.80);
+      }
+    }
+  }
+  function drawMeteorShower(f,tree) {
+    const c=f.ctx, unit=f.rest.unit, span=Math.min(f.w,f.height*1.08);
+    const now=(f.clock+.94)%skyPeriod;
+    c.save(); c.globalCompositeOperation="lighter";
+    for (const m of meteors) {
+      const elapsed=(now-m.at+skyPeriod)%skyPeriod;
+      if (elapsed<=0 || elapsed>=m.duration) continue;
+      const travel=span*m.travel, speed=travel/m.flight;
+      const emittedUntil=Math.min(elapsed,m.flight), progress=emittedUntil/m.flight;
+      const after=elapsed-emittedUntil, headX=(.5-progress)*travel;
+      c.save(); c.translate(m.x*f.w,m.y*f.height); c.rotate(-m.angle);
+      const fan=span*(.043+.073*m.depth);
+      drawMeteorDust(f,m,tree,elapsed,travel,speed,fan);
+      // 刚飞过的轨迹形成亮带。星核熄灭后，先释放的那段最早消散。
+      if (after<m.trainLife) {
+        const oldest=Math.max(0,elapsed-m.trainLife), length=(emittedUntil-oldest)*speed;
+        const headRoom=meteorSkyLight(f,m,tree,headX);
+        const trailRoom=Math.min(headRoom,meteorSkyLight(f,m,tree,headX+length*.42));
+        const strength=smooth(0,.15,elapsed)*(.46+.31*m.depth)*trailRoom*
+          (1-.56*smooth(.79,1,progress))*(1-smooth(0,m.trainLife,after));
+        const width=unit*(2.6+3.90*m.depth)*(1+.40*after/m.trainLife);
+        c.globalAlpha=strength;
+        c.drawImage(m.paint.tail,headX,-width,length,width*2);
+        for (let i=0;i<2;i++) {
+          const pulse=(m.phase+elapsed*.73+i*.50)%1;
+          const centre=headX+length*pulse, reach=length*(.087+.045*m.depth);
+          c.globalAlpha=strength*Math.sin(Math.PI*pulse)**2*(.47-.23*pulse);
+          c.drawImage(m.paint.glow,centre-reach,-width*.43,reach*2,width*.86);
+        }
+        const headLight=smooth(0,.12,progress)*(1-smooth(.80,1,progress))*(.50+.38*m.depth)*headRoom;
+        if (headLight>.005) {
+          const glow=unit*(4.2+5.4*m.depth);
+          c.globalAlpha=headLight; stamp(c,m.paint.glow,headX,0,glow);
+          gleam(c,headX,0,glow*.65,m.paint.ink,headLight*(.46+.31*m.depth),m.angle+.17);
+        }
+      }
+      c.restore();
+    }
+    c.restore();
+  }
+  function backdrop(c, f, random) {
+    // 天顶的珍珠色细星只在尺寸变化时画一次，给近处较长的流星留出暗部。
+    softLight(c,f.cx-f.r*.92,f.height*.22,Math.max(f.w*.32,f.r*1.7),f.height*.19,
+      blend(accent,[103,70,143],.69),.16);
+    softLight(c,f.cx+f.r*.84,f.height*.38,Math.max(f.w*.29,f.r*1.27),f.height*.15,accent,.061);
+    const stars=Math.round(clamp(f.w*f.height/850,140,1150)*(.72+.28*count/4600));
+    for (let i=0;i<stars;i++) {
+      const x=random()*f.w, y=random()**1.43*f.height, power=random()**2;
+      const fade=1-.85*smooth(.44,.90,y/f.height);
+      const size=(.45+power*1.15)*f.unit, ink=i%9===0 ? thread : i%4===0 ? tint : core;
+      c.globalAlpha=(.20+.58*power)*fade; c.fillStyle=ink;
+      c.fillRect(x,y,size,size);
+      if (i%23===0 && power>.40) {
+        stamp(c,pearlGlow,x,y,size*2.9);
+        gleam(c,x,y,size*2.47,ink,fade*.61,.17);
+      }
+    }
+    c.globalAlpha=1;
+    const span = Math.max(f.w*.55,f.r*1.54);
+    const dustHaze=blend(accent,[107,78,134],.57);
+    for (let i=0;i<11;i++) {
+      const u=(i-5)/5, y=f.base-f.h*(.71+.26*u+.075*Math.sin(u*4.6));
+      softLight(c,f.cx+span*u,y,span*.31,f.h*(.07+.035*Math.cos(i*1.6)),dustHaze,.042);
+    }
+    for (let i = 0; i < 1150; i++) {
+      const u = random()*2-1, spread = (random()+random()+random()-1.5)*.13;
+      const x = f.cx + span*u, y = f.base - f.h*(.71 + .26*u + .075*Math.sin(u*4.6) + spread);
+      const size = (.31 + random() ** 3 * .96)*f.unit;
+      c.fillStyle = rgb(i%4 ? accent : gold,(.08 + random()*.30) * (.52 + .48*Math.abs(u)));
+      c.fillRect(x,y,size,size);
+    }
+  }
+  let form, morph, queued, celebration, settledAt;
+  const morphSeconds=2.8;
+  let groundBasis, lastHeartBasis, lastTreeWeight;
+  function reset() {
+    form=0; morph=null; queued=null; celebration=-Infinity; settledAt=null;
+    groundBasis=0; lastHeartBasis=0; lastTreeWeight=0;
+  }
+  function heartBasis(f) {
+    const t=settledAt===null?0:Math.max(0,f.clock-settledAt);
+    return f.autoAngle-.34*(t-1+Math.exp(-t));
+  }
+  function still() {
+    if (morph) form=queued?morph.from:morph.to;
+    morph=null; queued=null; celebration=-Infinity;
+  }
+  function heartbeat(clock) {
+    const beat=(clock*.76)%1;
+    return 1+.027*Math.exp(-((beat-.16)**2)/.006)+.011*Math.exp(-((beat-.34)**2)/.008);
+  }
+  function startMorph(f,point) {
+    const basis=heartBasis(f), q={}, cos=Math.cos(basis), sin=Math.sin(basis), beat=heartbeat(f.clock);
+    let closest=Infinity, farthest=0;
+    for (const p of dust) {
+      if (form) project(f,p.x,p.y,p.z,q);
+      else project(f,(p.hx*cos-p.hz*sin)*beat,.51+p.hy*f.r/f.h*beat,(p.hx*sin+p.hz*cos)*beat,q);
+      p.delay=Math.hypot(q.x-point.x*f.w,q.y-point.y*f.height);
+      closest=Math.min(closest,p.delay); farthest=Math.max(farthest,p.delay);
+    }
+    for (const p of dust) p.delay=(p.delay-closest)/Math.max(1,farthest-closest)*.43;
+    morph={from:form,to:1-form,at:f.clock,span:morphSeconds};
+    celebration=-Infinity;
+  }
+  function advance(f) {
+    if (!morph || f.clock-morph.at<morph.span) return;
+    form=morph.to; morph=null;
+    if (form) celebration=f.clock;
+    if (queued) { const next=queued; queued=null; startMorph(f,next); }
+  }
+  function tap(f,point) {
+    advance(f);
+    if (f.quiet) {
+      const target=morph ? (queued ? morph.from : morph.to) : form;
+      form=1-target; morph=null; queued=null; celebration=-Infinity;
+    } else if (morph) queued=queued?null:point;
+    else startMorph(f,point);
+  }
+  function openLetter(f, point) {
+    queued=null;
+    advance(f);
+    if (f.quiet) { form=1; morph=null; return; }
+    if (!morph && !form) startMorph(f,point);
+    if (!morph) return;
+    let progress=clamp((f.clock-morph.at)/morph.span,0,1);
+    if (morph.to===0) {
+      // 反向途中开信，从每颗粒子眼下的位置转向树形。
+      progress=1-progress;
+      for (const p of dust) p.delay=.43-p.delay;
+      form=0; morph.from=0; morph.to=1;
+    }
+    morph.span=.92;
+    morph.at=f.clock-progress*morph.span;
+  }
+  function entrance(f) {
+    const power=1-smooth(.30,.70,f.shot);
+    if (power<.01) return;
+    for (let arm=0;arm<2;arm++) {
+      const route=(u,out)=>{
+        const a=u*4.7+arm*Math.PI, r=1.18-.56*u;
+        return project(f,Math.cos(a)*r,.30+u*.28+.13*Math.sin(a),Math.sin(a)*r,out);
+      };
+      drawComet(f,arm?goldComet:roseComet,.24+f.shot,.18,route,power*(arm?.76:.92));
+    }
+  }
+  function drawBurstStreams(f,progress) {
+    if (!morph) return;
+    const power=Math.sin(progress*Math.PI)**1.22;
+    const radius=Math.min(1.61,f.w*.51/f.r);
+    for (let arm=0;arm<3;arm++) {
+      const route=(u,out)=>{
+        const flight=Math.sin(clamp(u,0,1)*Math.PI);
+        const a=arm*TAU/3+u*(morph.to?5.7:-5.7), r=flight*(radius-arm*.105);
+        return project(f,Math.cos(a)*r,.29+.48*u+Math.sin(a+.3)*.155*flight,Math.sin(a)*r,out);
+      };
+      drawComet(f,arm===1?goldComet:roseComet,progress,.17,route,power*(arm===2?.73:1));
+    }
+  }
+  // 两道光沿缎带向上游走。光扫过的枝点用同一相位变亮，背面随深度减弱。
+  function drawRibbonFlow(f,head,silk) {
+    const c=f.ctx, last={}, q={};
+    c.save(); c.globalCompositeOperation="lighter"; c.lineCap="round";
+    for (let i=0;i<2;i++) {
+      const end=(head+i*.50)%1, span=.077;
+      const power=silk*smooth(0,.055,end)*(1-smooth(.955,1,end));
+      projectRibbonAt(f,ribbon,end,last);
+      const near=smooth(-.26,.38,last.z);
+      c.globalAlpha=power*(.32+.61*near); stamp(c,pearlGlow,last.x,last.y,9.5*f.unit);
+      for (let k=1;k<=21;k++) {
+        const lag=k/21, u=end-lag*span;
+        if (u<0) break;
+        projectRibbonAt(f,ribbon,u,q);
+        const strength=power*(1-lag)**1.5*(.12+.88*smooth(-.26,.38,q.z));
+        c.beginPath(); c.moveTo(last.x,last.y); c.lineTo(q.x,q.y);
+        c.strokeStyle=i ? thread : treeTint; c.lineWidth=(3.0+3.8*(1-lag))*f.unit;
+        c.globalAlpha=strength*.18; c.stroke();
+        c.strokeStyle=treeCore; c.lineWidth=(.53+1.48*(1-lag))*f.unit;
+        c.globalAlpha=strength*.78; c.stroke();
+        last.x=q.x; last.y=q.y;
+      }
+    }
+    c.restore();
+  }
+  function draw(f) {
+    const c = f.ctx, q = {};
+    if (f.shot===1 && settledAt===null) settledAt=f.clock;
+    advance(f);
+    const progress=morph ? clamp((f.clock-morph.at)/morph.span,0,1) : 1;
+    const tree=morph ? mix(morph.from,morph.to,smooth(0,1,progress)) : form;
+    const heart=(1-smooth(.04,.66,tree))*smooth(.43,.89,f.shot);
+    const basis=heartBasis(f), hcos=Math.cos(basis), hsin=Math.sin(basis);
+    // 爱心和树的转速不同。只累计本帧的角度差，长时间自转后切换也能连续。
+    groundBasis+=(basis-lastHeartBasis)*(1-(lastTreeWeight+tree)*.5);
+    lastHeartBasis=basis; lastTreeWeight=tree;
+    drawMeteorShower(f,tree);
+    drawGround(f,f.yaw-groundBasis);
+    const beat=heartbeat(f.clock), heartScale=f.r/f.h*beat;
+    const petalsIn=smooth(.40,.92,f.shot);
+    drawFallingField(f,petals,false,.86*petalsIn);
+    if (heart > .01) {
+      c.beginPath();
+      heartLine.forEach((p, i) => {
+        project(f, p.x * 1.052 * hcos*beat, .51 + p.y * heartScale * 1.052, p.x * 1.052 * hsin*beat, q);
+        if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y);
+      });
+      c.strokeStyle = tint; c.lineWidth = f.unit * 4.8; c.globalAlpha = .14 * heart; c.stroke();
+      c.strokeStyle = core; c.lineWidth = f.unit * .86; c.globalAlpha = .75 * heart; c.stroke();
+      const end = {};
+      c.beginPath();
+      for (const v of threads) {
+        project(f,v.x*1.05*hcos,.51+v.top*heartScale*1.05,v.x*1.05*hsin,q);
+        project(f,v.x*1.05*hcos,.51+v.bottom*heartScale*1.05,v.x*1.05*hsin,end);
+        c.moveTo(q.x,q.y); c.lineTo(end.x,end.y);
+      }
+      c.lineWidth = .55 * f.unit; c.strokeStyle = tint; c.globalAlpha = .18 * heart; c.stroke();
+      c.fillStyle = core; c.globalAlpha = .62 * heart;
+      for (const v of threads) {
+        const y = mix(v.top,v.bottom,(f.clock*v.speed+v.phase)%1);
+        project(f,v.x*1.05*hcos,.51+y*heartScale*1.05,v.x*1.05*hsin,q);
+        c.fillRect(q.x,q.y,.77*f.unit,1.55*f.unit);
+      }
+      c.globalAlpha = 1;
+    }
+    const silk = smooth(.26,.97,tree), flowHead=(f.clock*.096+.14)%1;
+    const gathering=1-smooth(.14,.85,f.shot);
+    const burstRadius=Math.min(1.72,f.w*.52/f.r);
+    drawRibbon(f, ribbon, 1, false, 1.5, treeTint, treeCore, silk);
+    drawRibbon(f, outer, 1, false, .68, thread, treeCore, silk * .45);
+    const shaping=Boolean(morph) || gathering>0;
+    for (const grains of [roseGrains,pearlGrains]) {
+      // 主色细尘叠光，高光细粒用透明度覆盖，树梢能看见单颗粒的边缘。
+      const pale = grains === pearlGrains;
+      c.globalCompositeOperation=pale ? "source-over" : "lighter";
+      for (const p of grains) {
+        const hx=(p.hx*hcos-p.hz*hsin)*beat, hz=(p.hx*hsin+p.hz*hcos)*beat;
+        const hy=.51+p.hy*heartScale;
+        let weight=form, swirl=0, x=form?p.x:hx, y=form?p.y:hy, z=form?p.z:hz;
+        if (shaping) {
+          if (morph) weight=mix(morph.from,morph.to,smooth(p.delay,p.delay+.57,progress));
+          swirl=(4*weight*(1-weight))**.72;
+          const wind=(p.kick<0?0:Math.PI)+p.y*6.4+weight*5.3+gathering*2.4;
+          const radius=burstRadius*(.58+.46*p.cluster)+.11*p.kick;
+          const scatter=gathering*(.55+1.21*p.cluster), dx=Math.sin(wind), dz=Math.cos(wind);
+          x=mix(mix(hx,p.x,weight),dx*radius,swirl)+dx*scatter;
+          z=mix(mix(hz,p.z,weight),dz*radius,swirl)+dz*scatter;
+          const mid=.22+.62*p.y+.12*Math.cos(wind+.3)+.084*p.kick;
+          y=mix(mix(hy,p.y,weight),mid,swirl)+gathering*(p.y-.44)*.88;
+        }
+        const shimmer=p.ribbonU<0 ? 0 : silk*(1-smooth(0,.077,(flowHead-p.ribbonU+1)%.5));
+        const light=((p.edge?1.06:.94)+swirl*.21+shimmer*.31)*(1-(pale?.14:.29)*p.crown*weight);
+        const grain=mix(p.edge?.19:.42,pale?.62:.78,weight);
+        const material = materials[Math.round(weight * (materials.length - 1))];
+        drawSpeck(f, p, x, y, z, light, grain + swirl * .28, pale ? material.crown : material.body);
+        if (p.lamp) project(f,x,y,z,p.lamp);
+        if (swirl>.24 && p.gem) {
+          project(f,x,y,z,q); c.globalAlpha=swirl*.72;
+          const glow=p.kick<0?goldComet.glow:roseComet.glow;
+          stamp(c,glow,q.x,q.y,(3.2+4.4*p.cluster)*f.unit);
+          if (p.cluster>.72) gleam(c,q.x,q.y,f.unit*(3.5+p.size*1.9),thread,swirl*.85,p.phase);
+        }
+      }
+    }
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-over";
+    drawLamps(f,tree,1-.91*gathering);
+    drawRibbon(f, ribbon, 1, true, 1.52, treeTint, treeCore, silk);
+    drawRibbon(f, hem, 1, true, .65, thread, treeCore, silk * .91);
+    drawRibbon(f, outer, 1, true, .68, thread, treeCore, silk * .52);
+    drawBurstStreams(f,progress);
+    if (heart > .03) {
+      for (let i = 0; i < 2; i++) {
+        const onHeart = (u,out) => {
+          const p = heartCurve((i ? -1 : 1)*u*TAU);
+          return project(f,p.x*1.055*hcos*beat,.51+p.y*heartScale*1.055,p.x*1.055*hsin*beat,out);
+        };
+        const reverseTrace=morph && morph.to===0;
+        const head=reverseTrace ? .03+.47*smooth(.04,.99,progress) :
+          .5*smooth(.48,.95,f.shot)+Math.max(0,f.clock-4.5)*.046;
+        drawComet(f,i ? goldComet : roseComet,head,.128,onHeart,heart*(reverseTrace ? 1 : .80));
+      }
+    }
+    if (silk > .015) {
+      drawRibbonFlow(f,flowHead,silk);
+      for (let i = 0; i < 7; i++) {
+        const at = (i / 7 + f.clock * .028) % 1;
+        const p = ribbon[Math.floor(at * (ribbon.length - 1))];
+        project(f, p.x, p.y, p.z, q);
+        if (q.z > 0) gleam(c, q.x, q.y, f.unit * (2.6 + Math.sin(at * 19) * 1.3), core, silk * .8);
+      }
+      const a = (f.clock*.172+.13)%1, b = (f.clock*.133+.62)%1;
+      c.save(); c.globalCompositeOperation = "lighter";
+      for (let i=0;i<72;i++) {
+        const at=(i+.34)/72;
+        projectRibbonAt(f,outer,at,q);
+        const light=(.40+.46*Math.sin(at*TAU*2.5-f.clock*1.65)**2)*silk;
+        c.globalAlpha = light * (q.z < 0 ? .24 : .94);
+        c.fillStyle = thread;
+        const size=f.unit*(i%4 ? 1.0 : 1.67);
+        c.fillRect(q.x-size/2,q.y-size/2,size,size);
+        if (i%4===0) stamp(c,goldComet.glow,q.x,q.y,3.55*f.unit);
+      }
+      c.restore();
+      drawComet(f,roseComet,a,.165,(u,out)=>projectRibbonAt(f,orbit,u,out),
+        silk * smooth(0,.11,a) * (1-smooth(.90,1,a)));
+      drawComet(f,goldComet,b,.142,(u,out)=>projectRibbonAt(f,outer,u,out),
+        silk * smooth(0,.10,b) * (1-smooth(.90,1,b)));
+    }
+    c.globalAlpha = 1;
+    firework(f,f.clock,celebration+.08,-1,.97); firework(f,f.clock,celebration+.46,1,.82);
+    // 这颗星贯穿入场和两次变形，逆向时在树梢多停半拍。
+    const climb=morph ? (morph.to ? smooth(.02,.84,progress) : 1-smooth(.41,1,progress)) : form;
+    const starPath=(v,out)=>{
+      const entry=1-smooth(.055,.91,f.shot), a=f.shot*TAU*.78;
+      const arc=Math.sin(v*Math.PI);
+      return project(f,entry*(.41*Math.cos(a)-.12)+arc*.27,.51+.488*v+entry*(.12+.08*Math.sin(a)),
+        entry*(.28+.55*Math.sin(a))+arc*.21,out);
+    };
+    if (f.shot<.96) {
+      const lead=(u,out)=>{
+        const entry=1-smooth(.055,.91,u), a=u*TAU*.78;
+        return project(f,entry*(.41*Math.cos(a)-.12),.51+entry*(.12+.08*Math.sin(a)),entry*(.28+.55*Math.sin(a)),out);
+      };
+      drawComet(f,goldComet,f.shot,.125,lead,.92*(1-smooth(.73,.96,f.shot)));
+    }
+    if (morph) {
+      const sign=morph.to?1:-1;
+      drawComet(f,goldComet,climb*sign,.11,(u,out)=>starPath(clamp(u*sign,0,1),out),Math.sin(progress*Math.PI)*.88);
+    }
+    starPath(climb,q);
+    const radius=f.rest.r*(.058+.066*climb+.034*(1-f.shot));
+    const crownLight=smooth(.50,1,climb), breath=.94+.06*Math.sin(f.clock*1.28);
+    c.save(); c.globalCompositeOperation="lighter";
+    c.globalAlpha=.93-.61*crownLight; stamp(c,goldComet.glow,q.x,q.y,radius*2.28);
+    c.globalAlpha=.32*crownLight; stamp(c,roseComet.glow,q.x,q.y,radius*2.54);
+    c.globalAlpha=.64*crownLight*breath; stamp(c,pearlGlow,q.x,q.y,radius*1.31);
+    gleam(c,q.x,q.y,radius*1.03,"#ffe5aa",.95-.63*crownLight,.12);
+    gleam(c,q.x,q.y,radius*(.56+.61*crownLight),core,.71*breath,.24);
+    gleam(c,q.x,q.y,radius*(.44+.31*crownLight),core,.65,1.01);
+    c.restore();
+    drawFallingField(f,petals,true,.95*petalsIn);
+    return 1;
+  }
+  return {
+    seed, paint: materials[0].body, draw, backdrop, reset, still, tap, entrance, action:"轻点切换爱心与圣诞树",
+    letter:{kind:"rose", name:"玫瑰花苞", tile:petalTiles[0], onOpen:openLetter},
+    camera:{zoom:1.10,focus:.49,pan:-.36,lift:.02,pitch:-.22,direction:-1},
+    cues:[{at:1.25,x:.47,y:.53},{at:6.90,x:.56,y:.60}],
+    sparkColor:gold,speed:.115,initialAngle:0,drift:4,snowCount:59,
+    sky: { base: "#100811", air: blend(accent, [63, 16, 53], .74), star: pearl,
+      stars: 1.05, rings: [.76, 1.02, 1.27], spread: .19 }
+  };
+}
+// 主题物件、旋风和信封共用这一组笔刷。所有运动都取播放器的时钟。
+function makeCharmHalo(accent, light) {
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 160;
+  const c = tile.getContext("2d");
+  // 光集中在物件轮廓外，冰晶落在亮枝旁时也能看清六个尖角。
+  const haze = c.createRadialGradient(80, 80, 0, 80, 80, 80);
+  haze.addColorStop(0, rgb(blend(accent, [16, 18, 28], .74), .72));
+  haze.addColorStop(.35, rgb(accent, .30));
+  haze.addColorStop(.58, rgb(accent, .50));
+  haze.addColorStop(.77, rgb(accent, .24));
+  haze.addColorStop(1, rgb(accent, 0));
+  c.fillStyle = haze; c.fillRect(0, 0, 160, 160);
+  const rim = c.createLinearGradient(27, 117, 133, 43);
+  rim.addColorStop(0, rgb(light, .78));
+  rim.addColorStop(.45, rgb(accent, .14));
+  rim.addColorStop(1, rgb(light, .92));
+  c.strokeStyle = rim; c.lineWidth = 1.8;
+  c.beginPath(); c.arc(80, 80, 62, 0, TAU); c.stroke();
+  gleam(c, 131, 45, 8, rgb(light), .98, .16);
+  gleam(c, 29, 115, 5.6, rgb(light), .78, .16);
+  return tile;
+}
+
+function makeLetterArt(theme, accent, seed) {
+  const ice = theme.kind === "ice", rose = theme.kind === "rose";
+  const light = blend(accent, ivory, .79), core = rgb(light);
+  const inks = [rgb(accent), rgb(blend(accent, ivory, .38)), core];
+  const glow = makeGlow(accent), charmHalo = makeCharmHalo(accent, light), random = randomFrom(seed + 1201);
+  const grains = Array.from({length: 94}, (_, i) => ({
+    angle: random() * TAU, orbit: .20 + .80 * Math.sqrt(random()), layer: random() - .5,
+    speed: 2.5 + random() * 1.6, size: .55 + random() ** 2 * 1.35,
+    tone: i % 3, large: i % 6 === 0
+  }));
+  const object = document.createElement("canvas");
+  object.width = object.height = 150;
+  const pen = object.getContext("2d");
+  pen.translate(75, 75); pen.scale(2.5, 2.5);
+  pen.lineJoin = pen.lineCap = "round";
+  function paint(outline, fill, edge, width = .9) {
+    const path = new Path2D(outline);
+    if (fill) { pen.fillStyle = fill; pen.fill(path); }
+    if (edge) { pen.strokeStyle = edge; pen.lineWidth = width; pen.stroke(path); }
+  }
+  if (rose) {
+    const petal = pen.createLinearGradient(-10, -14, 8, 6);
+    petal.addColorStop(0, core); petal.addColorStop(.32, rgb(blend(accent, ivory, .30)));
+    petal.addColorStop(.72, rgb(accent)); petal.addColorStop(1, rgb(blend(accent, [62, 10, 35], .66)));
+    const leaf = "#799586", leafEdge = "#bbcead";
+    paint("M-6 23 Q3 12 1 0", null, leafEdge, 1.55);
+    paint("M-2 15 Q-12 17 -15 6 Q-5 7 -2 15 M0 11 Q5 1 13 4 Q9 12 0 11", leaf, leafEdge, .5);
+    paint("M-10 -13 Q-6 -22 1 -17 Q9 -20 11 -12 Q12 -2 2 5 Q-10 4 -10 -13Z", petal, core);
+    paint("M-9 -14 Q-2 -11 4 -4 Q3 1 1 4 Q-10 0 -9 -14Z", petal, core, .7);
+    paint("M10 -14 Q4 -13 -2 -6 Q-3 -2 1 3 Q10 0 10 -14Z", petal, core, .75);
+    paint("M-6 -15 Q0 -20 5 -14 Q1 -15 -2 -12", null, core, 1.1);
+    paint("M-7 0 Q-3 3 1 2 L6 0 Q4 7 0 6Z", leaf, leafEdge, .55);
+  } else if (ice) {
+    stamp(pen, theme.tile, 0, 0, 24);
+    for (let arm = 0; arm < 6; arm++) {
+      pen.save(); pen.rotate(arm * TAU / 6);
+      paint("M0 -20 L2.6 -10 L0 -5 L-2.6 -10Z", rgb(accent), core, .6);
+      paint("M0 -19 L0 -6 L-2.1 -10Z", rgb(light));
+      pen.restore();
+    }
+    paint("M0 -5 L4 0 L0 5 L-4 0Z", rgb(accent), core);
+    paint("M0 -5 L0 3 L-3 0Z", core);
+  } else {
+    const metal = rgb(blend(accent, [82, 47, 28], .52));
+    const glass = pen.createLinearGradient(0, -8, 0, 13);
+    glass.addColorStop(0, rgb(accent, .35)); glass.addColorStop(.52, rgb(light, .95));
+    glass.addColorStop(1, rgb(accent, .66));
+    paint("M-5 -15 C-8 -27 8 -27 5 -15", null, core, 1.4);
+    paint("M-11 -9 L-7 -13 L-4 -14 L-4 -17 L4 -17 L4 -14 L8 -13 L11 -9Z", metal, core);
+    paint("M-9 -7 L9 -7 L7 12 L-6 12Z", glass, core, 1);
+    paint("M-1 9 C-5 5 0 1 1 -3 Q1 2 3 4 Q6 9 -1 9Z", "#fff6d4");
+    paint("M-9 -7 L-5 12 M9 -7 L5 12 M-10 12 L9 12 L7 16 L-7 16Z", metal, core, 1.15);
+    paint("M-5 17 Q0 22 5 17", null, rgb(accent), 1.25);
+  }
+
+  function charm(c, at, time, alpha = 1) {
+    if (alpha <= 0) return;
+    const breath = .5 + .5 * Math.sin(time * 1.6);
+    c.save(); c.translate(at.x, at.y);
+    c.globalAlpha = alpha * (.76 + .24 * breath);
+    stamp(c, charmHalo, 0, 0, at.radius * (.88 + .12 * breath));
+    c.globalAlpha = alpha;
+    c.rotate(ice ? time * .20 : (rose ? -.22 : -.10) + .06 * Math.sin(time * 1.5));
+    const scale = 1.17 + .035 * breath;
+    c.scale(scale, scale);
+    if (rose) {
+      const bloom = breath * .14 + (1 - alpha);
+      for (const side of [-1, 1]) {
+        c.save(); c.translate(side * (5 + 6 * bloom), -9 - 3 * bloom);
+        c.rotate(side * (.30 + .85 * bloom)); c.scale(side * .75, 1);
+        stamp(c, theme.tile, 0, 0, 8); c.restore();
+      }
+    }
+    stamp(c, object, 0, 0, 29);
+    c.restore();
+  }
+
+  function wind(c, at, width, height, tilt, time, direction, alpha) {
+    if (alpha <= .001) return;
+    c.save(); c.translate(at.x, at.y); c.globalCompositeOperation = "lighter";
+    const turn = time * direction;
+    // 两束很细的弧光把分散的颗粒连成绕流，前低后高的前缘掠过字位。
+    for (let strand = 0; strand < 2; strand++) {
+      c.beginPath();
+      for (let i = 0; i <= 28; i++) {
+        const a = turn * 3 + strand * Math.PI + i * .115;
+        const x = Math.cos(a) * width * (.61 + .16 * strand);
+        const y = Math.sin(a) * height * .63 - tilt * x / Math.max(width, 1);
+        if (i) c.lineTo(x, y); else c.moveTo(x, y);
+      }
+      c.strokeStyle = inks[strand]; c.globalAlpha = alpha * .23; c.lineWidth = .72; c.stroke();
+    }
+    for (const p of grains) {
+      const a = p.angle + turn * p.speed, depth = Math.sin(a);
+      const x = Math.cos(a) * width * p.orbit;
+      const y = (depth * p.orbit * .75 + p.layer * .72) * height - tilt * x / Math.max(width, 1);
+      c.globalAlpha = alpha * (.60 + .29 * depth);
+      if (p.large && theme.tile) {
+        const r = (rose ? 4.3 : 3.3) + p.size * 1.8;
+        c.save(); c.translate(x, y); c.rotate(a * .88);
+        c.scale(.38 + .62 * Math.abs(Math.cos(a * .91)), 1);
+        stamp(c, theme.tile, 0, 0, r); c.restore();
+      } else if (!theme.tile && p.large) {
+        c.strokeStyle = inks[1]; c.lineWidth = p.size;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x + depth * 5, y - Math.cos(a) * 3); c.stroke();
+        stamp(c, glow, x, y, 5);
+      } else {
+        c.fillStyle = inks[p.tone]; c.fillRect(x, y, p.size, ice ? p.size * 1.6 : p.size);
+      }
+    }
+    c.restore();
+  }
+
+  // 字形上的采样点就是细粒最后的落点。倒放同一段运动时，它们从笔画脱离。
+  function strokes(c, glyph, origin, progress, time) {
+    const loose = 1 - progress, envelope = Math.sin(progress * Math.PI);
+    c.globalAlpha = envelope * .96;
+    for (let i = 0; i < glyph.dots.length; i++) {
+      const dot = glyph.dots[i], phase = i * 2.4 + glyph.x * .14 + time * 6;
+      const x = origin.x + glyph.x + dot.x + loose * (Math.cos(phase) * 12 - 4);
+      const y = origin.y + glyph.y + dot.y + loose * (Math.sin(phase) * 5 - 8);
+      c.fillStyle = inks[i % 3];
+      c.fillRect(x, y, ice ? .9 : 1.25, ice ? 2 : 1.25);
+    }
+  }
+
+  const tl = [-10,-7], tr = [10,-7], br = [10,7], bl = [-10,7], fold = [0,1];
+  function trace(c, points, progress) {
+    const head = clamp(progress, 0, 1) * (points.length - 1);
+    let [x, y] = points[0];
+    c.beginPath(); c.moveTo(x, y);
+    for (let i = 1; i < points.length && i - 1 < head; i++) {
+      const step = Math.min(1, head - i + 1);
+      x = mix(points[i - 1][0], points[i][0], step);
+      y = mix(points[i - 1][1], points[i][1], step);
+      c.lineTo(x, y);
+    }
+    c.stroke();
+    return {x, y};
+  }
+  function envelope(c, at, progress) {
+    if (progress <= 0) return;
+    c.save(); c.translate(at.x, at.y); c.lineWidth = 1.35; c.lineJoin = c.lineCap = "round";
+    c.globalAlpha = .17 * progress; stamp(c, glow, 0, 0, 16);
+    c.globalAlpha = .91; c.strokeStyle = core;
+    const frame = smooth(0, .66, progress), flap = smooth(ice || rose ? .55 : .66, 1, progress);
+    if (ice) {
+      const corners = [tl, tr, br, bl];
+      corners.forEach((corner, i) => {
+        if (frame < 1) stamp(c, glow, corner[0], corner[1], 3.2);
+        trace(c, [corner, corners[(i + 1) % 4]], frame);
+      });
+    } else {
+      const lead = trace(c, [tl,tr,br,bl,tl], frame);
+      if (!rose && frame < 1) stamp(c, glow, lead.x, lead.y, 4);
+    }
+    const left = trace(c, [tl, fold], flap), right = trace(c, [tr, fold], flap);
+    if (rose && flap > 0 && flap < 1) {
+      stamp(c, theme.tile, left.x, left.y, 3.3); stamp(c, theme.tile, right.x, right.y, 3.3);
+    } else if (!ice && !rose && flap > 0) {
+      stamp(c, glow, left.x, left.y, 2 + 3 * Math.sin(Math.PI * flap));
+    }
+    c.restore();
+  }
+  return {charm, wind, strokes, envelope};
+}
+// 信件的五个状态共享播放器时钟。正文由浏览器排版，Canvas 只绘制物件和飞行中的粒子。
+function makeLetter(stage, scene, accent, text, lowMotion, onOpen, requestFrame) {
+  const charm = stage.querySelector("#letter-charm"), envelope = stage.querySelector("#letter-envelope");
+  const reader = stage.querySelector("#letter-reader"), page = stage.querySelector("#letter-page");
+  const copy = stage.querySelector("#letter-copy"), skip = stage.querySelector("#letter-skip");
+  const close = stage.querySelector("#letter-close");
+  const art = makeLetterArt(scene.letter, accent, scene.seed);
+  const flight = .56, writing = 2, openTime = flight + writing;
+  const gather = .80, returnFlight = .56, seal = .42, closeTime = gather + returnFlight + seal;
+  let state = "charm", age = 0, speed = 1, fromEnvelope = false, focusInFlight = false;
+  let charmAt, envelopeAt, layout;
+  charm.setAttribute("aria-label", "打开信件，" + scene.letter.name);
+
+  // 空白用原文本节点保存，字素各占一个行内元素，保留系统字体的折行和标点规则。
+  const content = String(text ?? "").replace(/\r\n?/g, "\n");
+  // 让浏览器也排出最后一次回车后的空白行，正文文本本身保持原样。
+  copy.classList.toggle("ends-with-break", content.endsWith("\n"));
+  const parts = typeof Intl.Segmenter === "function"
+    ? Array.from(new Intl.Segmenter("zh", {granularity:"grapheme"}).segment(content), part => part.segment)
+    : Array.from(content);
+  const glyphs = [], fragment = document.createDocumentFragment();
+  for (const part of parts) {
+    if (/^\s+$/u.test(part)) { fragment.append(part); continue; }
+    const span = document.createElement("span");
+    span.textContent = part; fragment.append(span);
+    glyphs.push({span, part, opacity: 1});
+  }
+  copy.append(fragment);
+
+  function change(next) {
+    const active = document.activeElement;
+    const carryFocus = [charm, envelope, skip, close].includes(active) || (focusInFlight && active === document.body);
+    state = next; age = 0; speed = 1;
+    stage.dataset.letter = state;
+    charm.hidden = state !== "charm";
+    reader.hidden = state === "charm" || state === "envelope";
+    skip.hidden = state !== "opening";
+    copy.setAttribute("aria-hidden", String(state !== "reading"));
+    if (state === "reading") {
+      for (const glyph of glyphs) setInk(glyph, 1);
+    }
+    const target = {charm, envelope, opening:skip, reading:close}[state];
+    focusInFlight = carryFocus && !target;
+    if (carryFocus && target) target.focus({preventScroll:true});
+  }
+  function setInk(glyph, value) {
+    if (glyph.opacity === value) return;
+    glyph.opacity = value;
+    glyph.span.style.opacity = value === 1 ? "" : String(value);
+  }
+
+  function measure() {
+    if (reader.hidden) return;
+    const body = copy.getBoundingClientRect(), clip = page.getBoundingClientRect();
+    const style = getComputedStyle(copy), size = parseFloat(style.fontSize);
+    const line = parseFloat(style.lineHeight), masks = new Map();
+    const sampler = document.createElement("canvas").getContext("2d", {willReadFrequently:true});
+    // 只在排版变化时取样。每个字的实心笔画提供若干落点，重复字形共用一份。
+    function sample(part, width, height) {
+      const key = part + ":" + width + ":" + height;
+      if (masks.has(key)) return masks.get(key);
+      sampler.canvas.width = width; sampler.canvas.height = height;
+      sampler.font = style.fontWeight + " " + style.fontSize + " " + style.fontFamily;
+      const metrics = sampler.measureText(part);
+      const ascent = metrics.fontBoundingBoxAscent ?? size * .82;
+      const descent = metrics.fontBoundingBoxDescent ?? size * .18;
+      sampler.fillText(part, 0, (height + ascent - descent) / 2);
+      const rgba = sampler.getImageData(0, 0, width, height).data, pixels = [];
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          if (rgba[(y * width + x) * 4 + 3] > 80) pixels.push({x, y});
+        }
+      }
+      const count = Math.min(14, pixels.length);
+      const dots = Array.from({length:count}, (_, i) => pixels[Math.floor((i + .5) * pixels.length / count)]);
+      masks.set(key, dots);
+      return dots;
+    }
+    let inkWidth = 0;
+    for (const glyph of glyphs) {
+      const box = glyph.span.getBoundingClientRect();
+      glyph.x = box.left - body.left; glyph.y = box.top - body.top;
+      glyph.cx = glyph.x + box.width / 2; glyph.cy = glyph.y + box.height / 2;
+      glyph.dots = sample(glyph.part, Math.max(1, Math.ceil(box.width)), Math.max(1, Math.ceil(box.height)));
+      inkWidth = Math.max(inkWidth, glyph.x + box.width);
+    }
+    const width = Math.min(body.width, Math.max(inkWidth, size * 2.5));
+    let first = Infinity, last = -Infinity;
+    for (const glyph of glyphs) {
+      glyph.crossing = glyph.cy + (glyph.cx / width - .5) * line * .80;
+      first = Math.min(first, glyph.crossing); last = Math.max(last, glyph.crossing);
+    }
+    // 按首字和末字定时，段首或末尾的空行只影响排版。
+    const start = glyphs.length ? first - line * .36 : -line * .65;
+    const end = glyphs.length ? last + line * .36 : body.height + line * .65;
+    layout = {x:body.left, y:body.top + page.scrollTop, width, line, clip, start, end};
+  }
+  function resize(home, w, height) {
+    const radius = parseFloat(getComputedStyle(charm).width) / 2;
+    charmAt = {x:Math.min(w - radius - 4, home.cx + home.r * 1.06),
+      y:Math.min(height - radius - 4, home.base + home.r * .08), radius};
+    charm.style.left = charmAt.x + "px"; charm.style.top = charmAt.y + "px";
+    const box = envelope.getBoundingClientRect();
+    envelopeAt = {x:box.left + box.width / 2, y:box.top + box.height / 2};
+    measure();
+  }
+  function open() {
+    if (state !== "charm" && state !== "envelope") return;
+    fromEnvelope = state === "envelope";
+    const origin = fromEnvelope ? envelopeAt : charmAt;
+    onOpen(origin);
+    change("opening"); page.scrollTop = 0; measure();
+    for (const glyph of glyphs) setInk(glyph, 0);
+    if (lowMotion.matches) change("reading");
+    requestFrame();
+  }
+  function fold() {
+    if (state !== "reading") return;
+    change(lowMotion.matches ? "envelope" : "closing");
+    requestFrame();
+  }
+  function advance(dt) {
+    if (state !== "opening" && state !== "closing") return;
+    age += dt * speed;
+    if (state === "opening" && (age >= openTime || lowMotion.matches)) change("reading");
+    if (state === "closing" && (age >= closeTime || lowMotion.matches)) change("envelope");
+  }
+  function view() {
+    if (state === "opening") return smooth(0, .85, age);
+    if (state === "closing") return 1 - smooth(0, gather + returnFlight, age);
+    return state === "reading" ? 1 : 0;
+  }
+  function draw(f) {
+    const c = f.ctx;
+    c.save(); c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+    if (state === "charm") art.charm(c, charmAt, lowMotion.matches ? 0 : f.clock);
+    else if (state === "envelope") art.envelope(c, envelopeAt, 1);
+    else if (state !== "reading" && layout) drawMotion(c, f.clock);
+    c.restore();
+  }
+  function drawMotion(c, time) {
+    const opening = state === "opening";
+    const {line, width, clip, start, end} = layout;
+    const origin = {x:layout.x, y:layout.y - page.scrollTop};
+    const t = opening ? clamp((age - flight) / writing, 0, 1) : 1 - clamp(age / gather, 0, 1);
+    const front = mix(start, end, t);
+    const head = {x:origin.x + width / 2, y:origin.y + front};
+    const tilt = line * .40;
+    // 实字只在几粒星尘已经碰到笔画时显现。反向收起时，同一批笔画先松开。
+    c.save(); c.beginPath(); c.rect(clip.left, clip.top, clip.width, clip.height); c.clip();
+    for (const glyph of glyphs) {
+      const p = clamp((front - glyph.crossing) / (line * .72) + .5, 0, 1);
+      setInk(glyph, smooth(.48, .96, p));
+      if (p > 0 && p < 1) art.strokes(c, glyph, origin, p, time);
+    }
+    c.restore();
+    const fullWidth = Math.max(17, width * .51), band = line * .48;
+    if (opening && age < flight) {
+      const at = fromEnvelope ? envelopeAt : charmAt;
+      const travel = smooth(0, flight, age), arc = Math.sin(travel * Math.PI);
+      const point = {x:mix(at.x, head.x, travel) + arc * (fromEnvelope ? -23 : 23),
+        y:mix(at.y, head.y, travel) - arc * 36};
+      if (fromEnvelope) art.envelope(c, at, 1 - smooth(0, .23, age));
+      else art.charm(c, at, time, 1 - smooth(0, .22, age));
+      art.wind(c, point, mix(9, fullWidth, travel), mix(8, band, travel), tilt * travel,
+        time, 1, smooth(0, .13, age));
+    } else if (!opening && age >= gather) {
+      const travel = smooth(gather, gather + returnFlight, age), arc = Math.sin(travel * Math.PI);
+      const point = {x:mix(head.x, envelopeAt.x, travel) + arc * 24,
+        y:mix(Math.max(clip.top - line, head.y), envelopeAt.y, travel) - arc * 30};
+      const shape = smooth(gather + returnFlight * .70, closeTime, age);
+      art.wind(c, point, mix(fullWidth, 6, travel), mix(band, 3, travel), tilt * (1 - travel),
+        time, -1, 1 - smooth(.05, .86, shape));
+      art.envelope(c, envelopeAt, shape);
+    } else {
+      art.wind(c, head, fullWidth, band, tilt, time, opening ? 1 : -1,
+        opening ? 1 - smooth(.89, 1, t) : 1 - smooth(.93, 1, t));
+    }
+  }
+  charm.addEventListener("click", open);
+  envelope.addEventListener("click", open);
+  close.addEventListener("click", fold);
+  skip.addEventListener("click", () => { speed = Math.max(speed, (openTime - age) / .48); requestFrame(); });
+  change("charm");
+  return {advance, draw, resize, view, reset:() => change("charm"),
+    get active() { return state !== "charm" && state !== "envelope"; }};
+}
+// ── 播放、缩放与触控 ─────────────────────────────────
+function startPlayer() {
+  const stage = document.getElementById("stage");
+  const art = document.getElementById("art");
+  const surface = document.getElementById("surface");
+  const controls = stage.querySelector(".tools");
+  const caption = document.getElementById("greeting");
+  const pauseButton = document.getElementById("pause");
+  const ctx = art.getContext("2d", { alpha: false });
+  if (!ctx) {
+    caption.textContent = "请用支持 Canvas 的浏览器打开。";
+    surface.hidden = true;
+    controls.hidden = true;
+    return;
+  }
+  const treeColor = readColor(SETTINGS.color);
+  const accent = SETTINGS.heartColor ? readColor(SETTINGS.heartColor) : treeColor;
+  const quantity = Math.round(Number(SETTINGS.particleCount));
+  const count = Number.isFinite(quantity) ? clamp(quantity, 400, 4800) : 2200;
+  const scene = createScene(accent, count, treeColor);
+  const lowMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const snow = makeSnow(randomFrom(scene.seed + 533), scene.snowCount);
+  const touchSparks = makeTouchSparks(randomFrom(scene.seed + 811), Math.round(55 + count / 32), accent, scene.sparkColor);
+  const passage = makePassage(randomFrom(scene.seed+842),accent,scene.sparkColor);
+  const paint = scene.paint ?? {
+    glow: makeGlow(accent), brushes: scene.clouds ? makeDustBrushes(accent) : null, inks: scene.inks
+  };
+  const f = { ctx, snow, ground: makeGround(scene), ...paint };
+  const openingSeconds = 4.5;
+  // shot 只走一次。环境时钟持续推进，只有按下重播才会排入演示里的点击。
+  let paused = lowMotion.matches;
+  let shot = paused ? 1 : 0, clock = 0, settle = null, pending = [];
+  let demo = null, feedback = [], userTurn = 0, velocity = 0, drag = null;
+  let picture, frameId = 0, previous = null, hideTimer = 0, skipPointerClick = false;
+  const letter = makeLetter(stage, scene, accent, SETTINGS.letter, lowMotion, openLetter, requestFrame);
+  surface.setAttribute("aria-label",scene.action+"，左右拖动或按方向键旋转");
+  scene.reset();
+  caption.textContent = String(SETTINGS.greeting ?? "");
+  caption.hidden = !caption.textContent.trim();
+  stage.style.setProperty("--ink", rgb(blend(accent, ivory, .71)));
+  stage.style.setProperty("--haze", rgb(accent, .35));
+
+  function requestFrame() {
+    if (!frameId && !document.hidden) frameId = requestAnimationFrame(tick);
+  }
+  function resize() {
+    const w = stage.clientWidth, height = stage.clientHeight;
+    if (!w || !height) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(4800000 / (w * height)));
+    if (w === f.w && height === f.height && dpr === f.dpr) return;
+    const h = Math.min(height * .637, w * 1.40);
+    const r = Math.min(w * .371, h * .384);
+    Object.assign(f, { w, height, h, r, dpr, cx: w / 2, base: height * .49 + h * .48,
+      unit: clamp(h / 455, .67, 1.63) });
+    f.home = {cx:f.cx,base:f.base,h,r,unit:f.unit};
+    f.rest = {...f.home};
+    art.width = Math.round(w * dpr); art.height = Math.round(height * dpr);
+    ctx.setTransform(art.width / w, 0, 0, art.height / height, 0, 0);
+    caption.style.top = Math.min(height - 26, f.base + r * .405 + Math.max(13, height * .022)) + "px";
+    picture = paintSky(f, scene);
+    letter.resize(f.home, w, height);
+    setCamera();
+    requestFrame();
+  }
+  function setCamera() {
+    const {rest,home}=f, lens=scene.camera;
+    const view=letter.view(), portrait=f.height>=f.w;
+    const readingScale=portrait ? Math.min(1,f.w*.148/home.r) : Math.min(.92,f.w*.184/home.r);
+    const scale=mix(1,readingScale,view);
+    rest.cx=mix(home.cx,f.w*(portrait ? .18 : .275),view);
+    const readingBase=portrait ? f.height*.705 : f.height*.50+home.h*readingScale*.49;
+    rest.base=mix(home.base,readingBase,view);
+    rest.h=home.h*scale; rest.r=home.r*scale; rest.unit=home.unit*scale;
+    const travel=1-smooth(.045,1,shot);
+    const pullback=lens.pullbackEnd ? 1-smooth(.02,lens.pullbackEnd,shot) : travel;
+    const zoom=1+lens.zoom*pullback;
+    f.shot=shot; f.clock=clock; f.quiet=lowMotion.matches || paused;
+    f.autoAngle=scene.initialAngle+clock*scene.speed;
+    f.yaw=userTurn+f.autoAngle+lens.direction*Math.PI*travel;
+    f.cos=Math.cos(f.yaw); f.sin=Math.sin(f.yaw);
+    f.cx=rest.cx+rest.r*(lens.pan*travel+.24*Math.sin(Math.PI*shot));
+    f.base=rest.base+rest.h*((zoom-1)*lens.focus+lens.lift*travel);
+    f.r=rest.r*zoom; f.h=rest.h*zoom; f.unit=rest.unit*(1+.29*(zoom-1));
+    f.parallax=.28*travel; f.pitch=lens.pitch*travel;
+    if (shot===1 && scene.reframe) scene.reframe(f);
+  }
+  function openLetter(origin) {
+    demo=null; pending=[]; velocity=0;
+    if (shot<1) settle={from:shot,age:0,span:Math.min(.5,(1-shot)*openingSeconds)};
+    setCamera();
+    if (scene.letter.onOpen) scene.letter.onOpen({...f,quiet:lowMotion.matches},
+      {x:origin.x/f.w,y:origin.y/f.height});
+  }
+  function feedbackAt(point) {
+    feedback=feedback.slice(-4);
+    feedback.push({point,at:clock});
+  }
+  function playDemo(dt) {
+    if (!demo || shot<1 || paused) return;
+    demo.time+=dt;
+    while (demo.index<scene.cues.length && demo.time>=scene.cues[demo.index].at) {
+      const point=scene.cues[demo.index++];
+      feedbackAt(point); scene.tap(f,point);
+    }
+    if (demo.index===scene.cues.length) demo=null;
+  }
+  function tick(now) {
+    frameId = 0;
+    if (!picture || document.hidden) { previous = null; return; }
+    const dt = previous === null ? 0 : Math.min(.15, Math.max(0, (now - previous) / 1000));
+    previous = now;
+    const startedAtRest=shot===1;
+    if (!paused) {
+      clock+=dt;
+      if (settle) {
+        settle.age+=dt;
+        shot=mix(settle.from,1,smooth(0,settle.span,settle.age));
+        if (shot===1) settle=null;
+      } else shot=Math.min(1,shot+dt/openingSeconds);
+    }
+    if (!paused && !drag && Math.abs(velocity) > .012) {
+      userTurn += velocity * dt;
+      velocity *= Math.exp(-dt * 4.7);
+    } else if (!drag) velocity = 0;
+    letter.advance(paused ? 0 : dt);
+    setCamera();
+    if (shot===1 && pending.length) {
+      for (const point of pending) scene.tap(f,point);
+      pending=[];
+    }
+    playDemo(startedAtRest ? dt : 0);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(picture, 0, 0, f.w, f.height);
+    const greetingOpacity = scene.draw(f);
+    drawSnow(f, snow, scene);
+    drawPassage(f,passage);
+    if (shot<1) scene.entrance(f);
+    if (scene.overlay) scene.overlay(f);
+    feedback=feedback.filter(hit=>clock-hit.at<1.42);
+    for (const hit of feedback) {
+      if (!lowMotion.matches) drawTouchSparks(f,touchSparks,clock-hit.at,hit.point);
+    }
+    letter.draw(f);
+    const captionAlpha=f.height>=f.w ? 1-letter.view() : 1;
+    caption.style.opacity=String(clamp(greetingOpacity*smooth(.67,.99,shot)*captionAlpha,0,1));
+    caption.style.translate=(f.rest.cx-f.home.cx)+"px "+(f.rest.base-f.home.base+(f.rest.r-f.home.r)*.405)+"px";
+    if (!paused || velocity !== 0) requestFrame();
+    else previous = null;
+  }
+  function updatePauseButton() {
+    pauseButton.dataset.paused = String(paused);
+    const action = paused ? "继续播放" : "暂停动画";
+    pauseButton.setAttribute("aria-label", action); pauseButton.title = action;
+  }
+  function showControls() {
+    stage.classList.add("awake");
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => stage.classList.remove("awake"), 1850);
+  }
+  function interact(x=.5,y=(f.rest.base-f.rest.h*.50)/f.height) {
+    // 读信期间玫瑰款保持树形，收起后再轻点即可切回爱心。
+    if (letter.active && scene.letter.kind==="rose") return;
+    const point={x:clamp(x,0,1),y:clamp(y,0,1)};
+    demo=null; feedbackAt(point);
+    if (shot<1 && !paused) {
+      pending.push(point);
+      if (!settle) settle={from:shot,age:0,span:Math.min(.50,(1-shot)*openingSeconds)};
+    } else {
+      if (paused) { shot=1; settle=null; }
+      setCamera();
+      for (const earlier of pending) scene.tap(f,earlier);
+      pending=[]; scene.tap(f,point);
+    }
+    requestFrame();
+  }
+  pauseButton.addEventListener("click", () => {
+    paused = !paused; previous = null;
+    if (paused) velocity=0;
+    updatePauseButton(); showControls(); requestFrame();
+  });
+  document.getElementById("replay").addEventListener("click", () => {
+    shot=lowMotion.matches?1:0; clock=0; userTurn=0; velocity=0;
+    pending=[]; feedback=[]; settle=null; demo={time:0,index:0};
+    for (const p of snow) p.frozen=null;
+    scene.reset(); letter.reset();
+    paused = false; previous = null;
+    updatePauseButton(); showControls(); requestFrame();
+  });
+  surface.addEventListener("pointerdown", e => {
+    if (e.button !== 0 || !e.isPrimary || drag) return;
+    const area = controls.querySelector(".transport").getBoundingClientRect();
+    const revealOnly = !stage.classList.contains("awake") && e.clientX >= area.left && e.clientX <= area.right &&
+      e.clientY >= area.top && e.clientY <= area.bottom;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastAt: e.timeStamp,
+      moved: false, speed: 0, revealOnly };
+    velocity = 0;
+    surface.setPointerCapture(e.pointerId);
+  });
+  surface.addEventListener("pointermove", e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+    drag.moved = true;
+    demo=null;
+    surface.classList.add("is-dragging");
+    const delta = (e.clientX - drag.lastX) / Math.max(80, f.r) * 1.04;
+    const seconds = Math.max(.012, (e.timeStamp - drag.lastAt) / 1000);
+    userTurn += delta;
+    drag.speed = clamp(mix(drag.speed, delta / seconds, .56), -3.25, 3.25);
+    drag.lastX = e.clientX; drag.lastAt = e.timeStamp;
+    requestFrame();
+  });
+  function endDrag(e) {
+    if (!drag || drag.id !== e.pointerId) return;
+    const tap = e.type === "pointerup" && !drag.moved && !drag.revealOnly && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6;
+    skipPointerClick = true;
+    const coast = e.type === "pointerup" && drag.moved && e.timeStamp - drag.lastAt < 90 && !paused && !lowMotion.matches;
+    velocity = coast ? drag.speed : 0;
+    drag = null; surface.classList.remove("is-dragging");
+    if (surface.hasPointerCapture(e.pointerId)) surface.releasePointerCapture(e.pointerId);
+    // 触摸浏览器在拖动后可能省略下一次合成 click。有效轻点在抬手时兑现。
+    if (tap) interact(e.clientX / f.w, e.clientY / f.height);
+    requestFrame();
+  }
+  surface.addEventListener("pointerup", endDrag);
+  surface.addEventListener("pointercancel", endDrag);
+  surface.addEventListener("lostpointercapture", endDrag);
+  stage.addEventListener("pointerdown", () => { skipPointerClick = false; }, true);
+  // 有的触屏会把后续 click 发到刚出现的播放按钮。这次轻点已经在抬手时处理。
+  stage.addEventListener("click", e => {
+    if (!skipPointerClick || e.detail === 0) return;
+    skipPointerClick = false; e.preventDefault(); e.stopPropagation();
+  }, true);
+  surface.addEventListener("click", () => interact());
+  surface.addEventListener("keydown", e => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault(); velocity = 0; demo=null;
+    userTurn += e.key === "ArrowLeft" ? -.19 : .19;
+    requestFrame();
+  });
+  stage.addEventListener("pointermove", showControls);
+  stage.addEventListener("pointerdown", showControls);
+  document.addEventListener("visibilitychange", () => {
+    if (frameId) cancelAnimationFrame(frameId);
+    frameId = 0; previous = null;
+    if (!document.hidden) requestFrame();
+  });
+  lowMotion.addEventListener("change", () => {
+    paused=lowMotion.matches; previous=null; velocity=0;
+    if (paused) {
+      shot=1; settle=null; demo=null; feedback=[];
+      for (const p of snow) p.frozen=null;
+      if (scene.still) scene.still();
+      else scene.reset();
+    }
+    updatePauseButton(); requestFrame();
+  });
+  window.addEventListener("resize", resize);
+  updatePauseButton(); resize();
+}
+startPlayer();
+  </script>
+
+<!-- 圣诞树背景音乐：Web Audio 合成，无外部音频文件 -->
+<script>
+/*
+ * 圣诞树背景音乐 · Web Audio 程序化合成（八音盒音色）
+ * ------------------------------------------------------------------
+ * 为什么不用 mp3：
+ *   1. 这三棵树原本是"单文件、零外链"，塞 mp3 会让文件从 80KB 涨到 2-3MB；
+ *   2. 微信/移动网络下多一个音频请求就多一个失败点；
+ *   3. 合成器只要几 KB 代码，而且永远不会 404。
+ *
+ * 为什么必须等用户手势：
+ *   浏览器（尤其 iOS Safari / 微信内置浏览器）要求 AudioContext 在用户
+ *   手势的同一个调用栈里创建或 resume，否则一直 suspended、静音。
+ *   所以这里不自动播放，只在第一次 pointerdown / keydown 时启动。
+ */
+(function () {
+  if (window.__xmasMusicLoaded) return;
+  window.__xmasMusicLoaded = true;
+
+  var VOLUME = 0.12;
+
+  // 音名 -> 半音偏移（C 为 0）
+  var SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+  /**
+   * 把 "C#4" 这类音名转成频率（A4 = 440Hz，MIDI 69）。
+   * @param {string} name 形如 C4 / F#5 / A3
+   * @returns {number} 频率 Hz；无法解析返回 0
+   */
+  function freq(name) {
+    var m = /^([A-G])(#?)(\d)$/.exec(name);
+    if (!m) return 0;
+    var midi = (parseInt(m[3], 10) + 1) * 12 + SEMI[m[1]] + (m[2] ? 1 : 0);
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
+
+  // 曲目：每个 token 是 "音名:拍数"，R 表示休止
+  var SONGS = [
+    {
+      name: 'Jingle Bells',
+      bpm: 158,
+      seq: (
+        'E4:1 E4:1 E4:2 E4:1 E4:1 E4:2 ' +
+        'E4:1 G4:1 C4:1 D4:1 E4:4 ' +
+        'F4:1 F4:1 F4:1 F4:1 F4:1 E4:1 E4:1 E4:1 ' +
+        'E4:1 D4:1 D4:1 E4:1 D4:2 G4:2 ' +
+        'E4:1 E4:1 E4:2 E4:1 E4:1 E4:2 ' +
+        'E4:1 G4:1 C4:1 D4:1 E4:4 ' +
+        'F4:1 F4:1 F4:1 F4:1 F4:1 E4:1 E4:1 E4:1 ' +
+        'G4:1 G4:1 F4:1 D4:1 C4:4 R:2'
+      ).trim().split(/\s+/)
+    },
+    {
+      name: 'Silent Night',
+      bpm: 92,
+      seq: (
+        'G4:2 A4:1 G4:2 E4:3 ' +
+        'G4:2 A4:1 G4:2 E4:3 ' +
+        'D5:2 D5:1 B4:3 ' +
+        'C5:2 C5:1 G4:3 ' +
+        'A4:2 A4:1 C5:2 B4:1 A4:2 ' +
+        'G4:2 A4:1 G4:2 E4:3 ' +
+        'A4:2 A4:1 C5:2 B4:1 A4:2 ' +
+        'G4:2 A4:1 G4:2 E4:3 ' +
+        'D5:2 D5:1 F5:2 D5:1 B4:2 ' +
+        'C5:2 E5:2 C5:3 ' +
+        'D5:2 D5:1 F5:2 D5:1 B4:2 ' +
+        'C5:2 E5:2 C5:3 R:2'
+      ).trim().split(/\s+/)
+    },
+    {
+      name: 'We Wish You',
+      bpm: 138,
+      seq: (
+        'D4:1 G4:1 G4:1 A4:1 G4:1 F#4:1 E4:2 ' +
+        'E4:1 A4:1 A4:1 B4:1 A4:1 G4:1 F#4:2 ' +
+        'D4:1 G4:1 G4:1 A4:1 G4:1 F#4:1 E4:2 ' +
+        'E4:1 D4:1 D4:1 E4:1 D4:1 R:1 G4:2 ' +
+        'D4:1 G4:1 G4:1 A4:1 G4:1 F#4:1 E4:2 ' +
+        'E4:1 A4:1 A4:1 B4:1 A4:1 G4:1 F#4:2 ' +
+        'D4:1 G4:1 G4:1 A4:1 G4:1 F#4:1 E4:2 ' +
+        'E4:1 D4:1 D4:1 E4:1 D4:1 R:1 G4:2 R:2'
+      ).trim().split(/\s+/)
+    }
+  ];
+
+  var ctx = null;
+  var master = null;
+  var songIdx = 0;
+  var step = 0;
+  var nextTime = 0;
+  var timer = null;
+  var playing = false;
+
+  function ensureContext() {
+    if (ctx) return true;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    try {
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = 0;
+      master.connect(ctx.destination);
+      return true;
+    } catch (e) {
+      ctx = null;
+      return false;
+    }
+  }
+
+  /**
+   * 播一个音符：基频 sine + 二次谐波 triangle + 三次谐波 sine，
+   * 用指数衰减模拟八音盒的"叮"，比单纯 sine 更有金属感。
+   * @param {number} t 开始时间（AudioContext 时钟）
+   * @param {number} f 频率 Hz
+   * @param {number} dur 时值（秒）
+   */
+  function playNote(t, f, dur) {
+    if (!f || !ctx) return;
+    var ring = Math.max(0.28, dur * 1.5);
+    var g = ctx.createGain();
+    g.connect(master);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(1, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0006, t + ring);
+
+    var partials = [[1, 'sine', 1], [2, 'triangle', 0.16], [3, 'sine', 0.05]];
+    for (var i = 0; i < partials.length; i++) {
+      var p = partials[i];
+      var osc = ctx.createOscillator();
+      var og = ctx.createGain();
+      osc.type = p[1];
+      osc.frequency.value = f * p[0];
+      og.gain.value = p[2];
+      osc.connect(og);
+      og.connect(g);
+      osc.start(t);
+      osc.stop(t + ring + 0.05);
+    }
+  }
+
+  // 前瞻调度：每 60ms 检查一次，把未来 0.35s 内的音符提前排进时钟。
+  // 直接 setTimeout 逐个播放会因主线程卡顿（canvas 动画很吃 CPU）而抖动。
+  function tick() {
+    if (!ctx || !playing) return;
+    var song = SONGS[songIdx];
+    var beat = 60 / song.bpm;
+    var guard = 0;
+    while (nextTime < ctx.currentTime + 0.35 && guard++ < 64) {
+      var tok = song.seq[step % song.seq.length];
+      var parts = tok.split(':');
+      var beats = parseFloat(parts[1] || '1');
+      var dur = beats * beat;
+      if (parts[0] !== 'R') playNote(nextTime, freq(parts[0]), dur);
+      nextTime += dur;
+      step++;
+    }
+  }
+
+  function start() {
+    if (!ensureContext()) return;
+    if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+    if (playing) return;
+    playing = true;
+    nextTime = Math.max(nextTime, ctx.currentTime + 0.08);
+    master.gain.cancelScheduledValues(ctx.currentTime);
+    master.gain.setTargetAtTime(VOLUME, ctx.currentTime, 0.25);
+    if (!timer) timer = setInterval(tick, 60);
+    tick();
+    render();
+  }
+
+  function stop() {
+    playing = false;
+    if (timer) { clearInterval(timer); timer = null; }
+    if (ctx && master) master.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+    render();
+  }
+
+  function nextSong() {
+    songIdx = (songIdx + 1) % SONGS.length;
+    step = 0;
+    if (ctx) nextTime = ctx.currentTime + 0.08;
+    render();
+  }
+
+  // ---------- 控件 ----------
+  var box = document.createElement('div');
+  box.id = 'xmas-music-ui';
+
+  var style = document.createElement('style');
+  style.textContent = [
+    '#xmas-music-ui{position:fixed;right:14px;bottom:14px;z-index:2147483000;',
+    'display:flex;align-items:center;gap:6px;padding:6px 8px;',
+    'border-radius:999px;background:rgba(4,8,14,.66);',
+    'border:1px solid rgba(255,255,255,.14);',
+    'backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);',
+    'font:12px/1.2 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;',
+    'color:#dbe6f2;box-shadow:0 4px 18px rgba(0,0,0,.35);',
+    'user-select:none;-webkit-user-select:none;opacity:.92}',
+    '#xmas-music-ui button{appearance:none;border:0;background:transparent;',
+    'color:#dbe6f2;font-size:14px;line-height:1;padding:4px 6px;border-radius:999px;',
+    'cursor:pointer;transition:background .15s,color .15s}',
+    '#xmas-music-ui button:hover{background:rgba(255,255,255,.12)}',
+    '#xmas-music-ui button:active{transform:scale(.94)}',
+    '#xmas-music-ui [data-role="label"]{font-size:11px;opacity:.72;',
+    'max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '@media (max-width:520px){#xmas-music-ui [data-role="label"]{display:none}}'
+  ].join('');
+  document.head.appendChild(style);
+
+  box.innerHTML =
+    '<button type="button" data-act="toggle" title="播放 / 静音">♪</button>' +
+    '<button type="button" data-act="next" title="换一首">↻</button>' +
+    '<span data-role="label"></span>';
+  document.body.appendChild(box);
+
+  var btnToggle = box.querySelector('[data-act="toggle"]');
+  var btnNext = box.querySelector('[data-act="next"]');
+  var label = box.querySelector('[data-role="label"]');
+
+  function render() {
+    btnToggle.textContent = playing ? '♪' : '⏸';
+    btnToggle.style.color = playing ? '#9ff2c9' : '#dbe6f2';
+    label.textContent = playing ? SONGS[songIdx].name : '音乐已关';
+  }
+
+  btnToggle.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (playing) stop(); else start();
+  });
+
+  btnNext.addEventListener('click', function (e) {
+    e.stopPropagation();
+    nextSong();
+    if (!playing) start();
+  });
+
+  // 首次用户手势启动（微信 / iOS 的硬性要求），点自己控件时不算
+  function firstGesture(e) {
+    if (box.contains(e.target)) return;
+    document.removeEventListener('pointerdown', firstGesture, true);
+    document.removeEventListener('keydown', firstGesture, true);
+    start();
+  }
+  document.addEventListener('pointerdown', firstGesture, true);
+  document.addEventListener('keydown', firstGesture, true);
+
+  // 页面切到后台时停掉调度，避免 setInterval 被节流后音符堆积
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      if (timer) { clearInterval(timer); timer = null; }
+    } else if (playing && !timer) {
+      timer = setInterval(tick, 60);
+      tick();
+    }
+  });
+
+  render();
+})();
+
+</script>
+</body>
+</html>
