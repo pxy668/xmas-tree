@@ -214,11 +214,11 @@
     <label class="setting-row" for="snow-toggle">漫天飘雪<input type="checkbox" id="snow-toggle" checked role="switch"/><span class="switch"></span></label>
     <label class="setting-row" for="rotate-toggle">缓缓旋转<input type="checkbox" id="rotate-toggle" checked role="switch"/><span class="switch"></span></label>
     <div class="setting-range"><span>星光亮度<span id="glow-value">70%</span></span><input type="range" id="glow-range" min="30" max="130" value="100"/></div>
-    <div class="theme-label">圣诞的颜色</div>
+    <div class="theme-label">圣诞树</div>
     <div class="theme-options">
-      <button class="swatch active" id="th-ice" style="--sw:#9cdEFF" data-c="9CDEFF" aria-label="冰晶蓝" title="冰晶蓝"></button>
-      <button class="swatch" id="th-gold" style="--sw:#e4c98e" data-c="E4C98E" aria-label="香槟金" title="香槟金"></button>
-      <button class="swatch" id="th-rose" style="--sw:#e9b1a6" data-c="E9B1A6" aria-label="玫瑰金" title="玫瑰金"></button>
+      <button class="swatch active" id="th-ice" style="--sw:#7fd8b0" data-tree="./v4/lantern.html" aria-label="平安夜灯火（绿）" title="平安夜灯火 · 绿"></button>
+      <button class="swatch" id="th-gold" style="--sw:#9cdEFF" data-tree="./v4/ice.html" aria-label="冰晶回旋（蓝）" title="冰晶回旋 · 蓝"></button>
+      <button class="swatch" id="th-rose" style="--sw:#f2b8c6" data-tree="./v4/rose.html" aria-label="玫瑰星愿（粉）" title="玫瑰星愿 · 粉"></button>
     </div>
     <button class="text-button" id="hide-ui-button">隐藏界面，沉浸赏树 <kbd>H</kbd></button>
   </aside>
@@ -319,9 +319,10 @@
     frame.style.filter = 'brightness(' + (v/100) + ')';
   });
   makeActive(['th-ice','th-gold','th-rose'], function(btn){
-    var c = btn.getAttribute('data-c');
-    frame.src = './v4/ice.html?c=' + c;
-    showToast('已切换：' + btn.title);
+    var t = btn.getAttribute('data-tree');
+    // 换整棵树（iframe 重新载入对应文件），切换后自动重新注入照片
+    frame.src = t;
+    showToast('已切换到：' + btn.title);
   });
   function makeActive(ids, onSel){
     ids.forEach(function(id){
