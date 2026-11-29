@@ -42,14 +42,14 @@
     return { gesture: gesture, pinch: pinch, extended: extended, pinchRatio: pinchRatio };
   }
 
-  /* 状态稳定器：持续 N ms 才确认 intent，避免抖动 */
-  function Stabilizer(stayMs) {
-    this.stay = stayMs || 200;
+  /* 状态稳定器：持续 holdMs 才确认 intent，避免抖动。
+ * 不同手势可配不同稳定时长（fist/palm 慢一点，pinch 快一点）。 */
+  function Stabilizer() {
     this.gesture = null; this.since = 0; this.intent = null;
   }
-  Stabilizer.prototype.update = function (gesture, now) {
+  Stabilizer.prototype.update = function (gesture, now, holdMs) {
     if (gesture !== this.gesture) { this.gesture = gesture; this.since = now; this.intent = null; }
-    else if (!this.intent && now - this.since > this.stay) {
+    else if (!this.intent && now - this.since > (holdMs || 200)) {
       if (gesture !== "none" && gesture !== "point") this.intent = gesture;
     }
     return this.intent;
@@ -69,7 +69,7 @@
     var onResult = o.onResult;
     var linger = o.linger || 320;   /* fist/palm 稳定时长 */
     var pinchLinger = o.pinchLinger || 150;
-    var stabilizer = new Stabilizer(0);
+    var stabilizer = new Stabilizer();
     var smoothPt = new Smooth();
     var video = document.createElement("video");
     video.autoplay = true; video.playsInline = true; video.muted = true;
@@ -89,13 +89,13 @@
         drawSkeleton();
         var primary = landmarks[0];
         if (!primary) {
-          stabilizer.update("none", now);
+          stabilizer.update("none", now, linger);
           smoothPt.x = smoothPt.y = null;
           onResult && onResult({ gesture: "none", intent: null, active: false, point: null });
           return;
         }
         var j = judgeGesture(primary);
-        var intent = stabilizer.update(j.gesture, now);
+        var intent = stabilizer.update(j.gesture, now, j.pinch ? pinchLinger : linger);
         var pt = smoothPt.push(primary[9].x, primary[9].y);   /* 食指根部作指针 */
         onResult && onResult({
           gesture: j.gesture, intent: intent, active: true,

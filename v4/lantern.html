@@ -1218,10 +1218,21 @@ function createScene(accent, count) {
   }
   function drawBalls(f, level, front) {
     const c = f.ctx, q = {};
+    const hs = f.spread ? clamp(f.spread * 1.2, 0, 1.4) : 0;
     for (const p of balls) {
       const formed=smooth(-.012,.07,f.growth-p.y);
       if (formed<.01) continue;
-      project(f, p.x, p.y, p.z, q);
+      let pj = p;
+      if (hs > .001) {
+        // 张掌散开：彩球沿相位漂移向外散
+        const ph = p.u * 31.4 + p.y * 9.7;
+        const sx = p.x + (Math.cos(ph + f.clock) * (1.2 + p.radius * 30)) * hs;
+        const sy = p.y + (Math.sin(ph * .7 + f.clock * .9) * .8 + hs * .14) * hs;
+        const sz = p.z + (Math.sin(ph + f.clock * 1.1) * (1.2 + p.radius * 30)) * hs;
+        project(f, sx, sy, sz, q);
+      } else {
+        project(f, p.x, p.y, p.z, q);
+      }
       if ((q.z >= 0) !== front) continue;
       const rad = f.r * p.radius * (.90 + .10 * q.z);
       c.globalAlpha=formed*(front?.94:.47)*(.82+.18*smooth(p.u-.15,p.u+.04,level));
@@ -1281,7 +1292,18 @@ function createScene(accent, count) {
     }
     for (let i=0;i<needles.length;i+=4) {
       const p = needles[i];
-      if (p.y<=f.growth) drawSpeck(f,p,p.x,p.y,p.z,.53);
+      if (p.y<=f.growth) {
+        // 手势散开：张掌时松针向四周星散
+        const hs = f.spread ? clamp(f.spread*1.2,0,1.4) : 0;
+        if (hs > .001) {
+          const sx = p.x + (p.cluster+.33)*Math.cos(p.phase*3.1+f.clock)*1.9*hs*f.r;
+          const sy = p.y + (p.cluster*.4+.24)*Math.sin(p.phase*2.2+f.clock*.8)*1.1*hs;
+          const sz = p.z + (p.cluster+.3)*Math.sin(p.phase*3.8+f.clock)*1.9*hs*f.r;
+          drawSpeck(f,p,sx,sy,sz,.5*(1-hs*.3),.85+.3*hs);
+          continue;
+        }
+        drawSpeck(f,p,p.x,p.y,p.z,.53);
+      }
     }
     c.globalAlpha = 1;
     drawAssembly(f);

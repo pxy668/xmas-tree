@@ -1195,6 +1195,15 @@ function createScene(accent, count, treeAccent = accent) {
         const light=((p.edge?1.06:.94)+swirl*.21+shimmer*.31)*(1-(pale?.14:.29)*p.crown*weight);
         const grain=mix(p.edge?.19:.42,pale?.62:.78,weight);
         const material = materials[Math.round(weight * (materials.length - 1))];
+        // 手势散开：张掌时树形粒子向四周星散（form=1 树形才生效）
+        const hs = f.spread ? clamp(f.spread*1.2,0,1.4) : 0;
+        if (hs > .001 && form > .5) {
+          const dx2 = (p.cluster+.33)*Math.cos(p.phase*3.1+f.clock)*1.9*hs;
+          const dy2 = (p.cluster*.4+.24)*Math.sin(p.phase*2.2+f.clock*.8)*1.1*hs;
+          const dz2 = (p.cluster+.3)*Math.sin(p.phase*3.8+f.clock)*1.9*hs;
+          drawSpeck(f, p, x + dx2, y + dy2, z + dz2, light*(1-hs*.28), grain+.3*hs, pale ? material.crown : material.body);
+          continue;
+        }
         drawSpeck(f, p, x, y, z, light, grain + swirl * .28, pale ? material.crown : material.body);
         if (p.lamp) project(f,x,y,z,p.lamp);
         if (swirl>.24 && p.gem) {
