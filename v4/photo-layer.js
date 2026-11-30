@@ -115,7 +115,7 @@
         var d = sp > 0.05 ? (depth + 0.55 * Math.sin(an.angle)) : depth;
         var depthScale = 0.82 + 0.18 * clamp(d + 1, 0, 1);
         var alpha = 0.55 + 0.45 * clamp(d + 1, 0, 1);
-        var w = 0.30 * f.r * (1 + 0.24 * depthScale) * (1 + sp * 0.55);
+        var w = 0.48 * f.r * (1 + 0.24 * depthScale) * (1 + sp * 0.55);
         var hh = w / it.aspect;
         row.push({ index: i, it: it, x: px, y: py, w: w, h: hh, depth: depth, scale: depthScale, alpha: alpha, sp: sp });
         screens.push({ index: i, x: px, y: py, depth: depth });
@@ -153,7 +153,7 @@
           var d2 = Math.hypot(dx, dy);
           var item = items[s.index];
           if (!item) continue;
-          var cardW = 0.155 * f.r * 1.35;
+          var cardW = 0.26 * f.r * 1.35;
           if (d2 < cardW && (!best || d2 < best.d)) best = { index: s.index, d: d2 };
         }
         this.hit = best;
@@ -237,7 +237,7 @@
         var d = Math.hypot(s.x - px, s.y - py);
         var item = this.items[s.index];
         if (!item) continue;
-        var cardW = 0.155 * f.r * 1.5;
+        var cardW = 0.26 * f.r * 1.5;
         if (d < cardW && (!best || d < best.d)) best = { index: s.index, d: d };
       }
       return best ? best.index : -1;
