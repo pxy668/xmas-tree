@@ -57,15 +57,44 @@
     background:#7fd8a4;box-shadow:0 0 8px #7fd8a4;
   }
 
-  /* ── 中部标题 ───────────────────────── */
-  .intro{position:fixed;left:6.4%;top:17%;z-index:8;pointer-events:none}
+  /* ── 中部标题（可互动）───────────────────────── */
+  .intro{position:fixed;left:6.4%;top:17%;z-index:8;pointer-events:none;
+    transition:transform .25s cubic-bezier(.22,1,.36,1)}
+  .intro h1{pointer-events:auto;display:inline-block}
   .intro-kicker{display:flex;align-items:center;gap:10px;color:#9db4c2;font-size:11px;
     letter-spacing:.22em;margin-bottom:14px}
   .intro-kicker span{width:34px;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
   .intro h1{margin:0;font-size:clamp(34px,4.6vw,60px);line-height:1.05;font-weight:600;color:#eef3f6;
-    letter-spacing:.02em;text-shadow:0 0 42px rgba(156,222,255,.35)}
+    letter-spacing:.02em;cursor:default;user-select:none;
+    text-shadow:0 0 42px rgba(156,222,255,.35);
+    animation:introBreath 4.5s ease-in-out infinite}
+  .intro h1 span{display:inline-block;transition:transform .22s cubic-bezier(.22,1,.36,1),color .3s,text-shadow .3s}
   .intro h1 .title-period{color:var(--gold)}
-  .intro-copy{margin:16px 0 0;color:#9db4c2;font-size:13px;line-height:1.8;letter-spacing:.12em}
+  /* hover 单行：上浮+金色辉光 */
+  .intro h1 span:hover{transform:translateY(-6px) scale(1.04);color:#ffe9b0;
+    text-shadow:0 0 24px rgba(228,201,142,.9),0 0 60px rgba(228,201,142,.5)}
+  .intro h1:hover .title-period{animation:periodSpin 1.2s ease-in-out infinite}
+  /* 标题整体呼吸光晕 */
+  @keyframes introBreath{
+    0%,100%{text-shadow:0 0 30px rgba(156,222,255,.28),0 0 60px rgba(156,222,255,.12)}
+    50%{text-shadow:0 0 44px rgba(228,201,142,.4),0 0 90px rgba(228,201,142,.18)}
+  }
+  @keyframes periodSpin{
+    0%,100%{transform:rotate(0deg) scale(1);filter:brightness(1)}
+    50%{transform:rotate(360deg) scale(1.25);filter:brightness(1.5)}
+  }
+  .intro-copy{margin:16px 0 0;color:#9db4c2;font-size:13px;line-height:1.8;letter-spacing:.12em;
+    transition:color .3s}
+  .intro:hover .intro-copy{color:#d9c9a0}
+
+  /* 点击散落的小星光 */
+  .title-spark{position:fixed;width:6px;height:6px;border-radius:50%;pointer-events:none;z-index:40;
+    background:radial-gradient(circle,#ffe9b0 0%,rgba(228,201,142,0) 70%);
+    animation:tSpark .8s ease-out forwards}
+  @keyframes tSpark{
+    from{opacity:1;transform:translate(0,0) scale(1)}
+    to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.2)}
+  }
 
   /* ── 底部 ───────────────────────────── */
   .footer{position:fixed;bottom:28px;left:40px;right:40px;z-index:8;
@@ -728,6 +757,65 @@
   function updateGestureText(g) {
     if (g === 'pinch') gestureText.textContent = '捏合 → 打开照片';
   }
+
+  /* ═══════════ 标题互动：磁性跟随 + 悬停发光 + 点击星散 ═══════════ */
+  (function () {
+    var intro = document.querySelector('.intro');
+    var h1 = document.querySelector('.intro h1');
+    if (!intro || !h1) return;
+    var rAF = 0, tx = 0, ty = 0, cx = 0, cy = 0;
+
+    /* 磁性跟随：指针在标题附近时轻微吸引，离开回弹 */
+    var range = 300;          /* 感应范围 px */
+    var power = 10;           /* 最大位移 px */
+    if (window.matchMedia && matchMedia('(pointer:fine)').matches) {
+      document.addEventListener('mousemove', function (e) {
+        var r = h1.getBoundingClientRect();
+        var hx = r.left + r.width / 2, hy = r.top + r.height / 2;
+        var dx = e.clientX - hx, dy = e.clientY - hy;
+        var dist = Math.hypot(dx, dy);
+        if (dist < range && dist > 0) {
+          var k = (1 - dist / range) * power;
+          tx = (dx / dist) * k;
+          ty = (dy / dist) * k;
+        } else { tx = 0; ty = 0; }
+        if (!rAF) rAF = requestAnimationFrame(step);
+      });
+    }
+    function step() {
+      rAF = 0;
+      cx += (tx - cx) * .18;
+      cy += (ty - cy) * .18;
+      intro.style.transform = 'translate(' + cx.toFixed(2) + 'px,' + cy.toFixed(2) + 'px)';
+      if (Math.abs(tx - cx) > .1 || Math.abs(ty - cy) > .1) rAF = requestAnimationFrame(step);
+      else intro.style.transform = 'translate(0px,0px)';
+    }
+
+    /* 点击标题：散出一圈小星光 */
+    h1.addEventListener('click', function (e) {
+      var n = 10, i;
+      for (i = 0; i < n; i++) {
+        var s = document.createElement('span');
+        s.className = 'title-spark';
+        var ang = Math.random() * Math.PI * 2;
+        var dist = 60 + Math.random() * 80;
+        s.style.left = e.clientX + 'px';
+        s.style.top = e.clientY + 'px';
+        s.style.setProperty('--dx', Math.cos(ang) * dist + 'px');
+        s.style.setProperty('--dy', Math.sin(ang) * dist + 'px');
+        s.style.width = (4 + Math.random() * 6) + 'px';
+        s.style.height = s.style.width;
+        document.body.appendChild(s);
+        (function (el) { setTimeout(function () { el.remove(); }, 820); })(s);
+      }
+    });
+
+    /* 移动端：轻点标题也散星光 */
+    h1.addEventListener('pointerdown', function (e) {
+      if (e.pointerType !== 'touch') return;
+      e.stopPropagation();
+    });
+  })();
 })();
 </script>
 </body>
