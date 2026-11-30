@@ -229,9 +229,9 @@
     <div class="setting-range"><span>星光亮度<span id="glow-value">70%</span></span><input type="range" id="glow-range" min="30" max="130" value="100"/></div>
     <div class="theme-label">圣诞树</div>
     <div class="theme-options">
-      <button class="swatch active" id="th-ice" style="--sw:#7fd8b0" data-tree="./v4/lantern.html" aria-label="平安夜灯火（绿）" title="平安夜灯火 · 绿"></button>
-      <button class="swatch" id="th-gold" style="--sw:#9cdEFF" data-tree="./v4/ice.html" aria-label="冰晶回旋（蓝）" title="冰晶回旋 · 蓝"></button>
-      <button class="swatch" id="th-rose" style="--sw:#f2b8c6" data-tree="./v4/rose.html" aria-label="玫瑰星愿（粉）" title="玫瑰星愿 · 粉"></button>
+      <button class="swatch active" id="th-ice" style="--sw:#7fd8b0" data-tree="./v4/lantern.html" data-tree-id="green" aria-label="平安夜灯火（绿）" title="平安夜灯火 · 绿"></button>
+      <button class="swatch" id="th-gold" style="--sw:#9cdEFF" data-tree="./v4/ice.html" data-tree-id="blue" aria-label="冰晶回旋（蓝）" title="冰晶回旋 · 蓝"></button>
+      <button class="swatch" id="th-rose" style="--sw:#f2b8c6" data-tree="./v4/rose.html" data-tree-id="pink" aria-label="玫瑰星愿（粉）" title="玫瑰星愿 · 粉"></button>
     </div>
     <button class="text-button" id="hide-ui-button">隐藏界面，沉浸赏树 <kbd>H</kbd></button>
   </aside>
@@ -333,7 +333,9 @@
   });
   makeActive(['th-ice','th-gold','th-rose'], function(btn){
     var t = btn.getAttribute('data-tree');
-    // 换整棵树（iframe 重新载入对应文件），切换后自动重新注入照片
+    var tid = btn.getAttribute('data-tree-id');
+    // 换整棵树（iframe 重新载入对应文件）；同时切换"该树的独立照片"
+    if (tid) currentTree = tid;
     frame.src = t;
     showToast('已切换到：' + btn.title);
   });
@@ -448,9 +450,11 @@
   document.getElementById('music-prev').addEventListener('click', prev);
   document.getElementById('music-next').addEventListener('click', function(){ next(false); });
 
-  /* ═══════════ 照片系统：IndexedDB 存储 + 挂树 + 查看 ═══════════ */
+  /* ═══════════ 照片系统：IndexedDB 存储 + 挂树 + 查看 ═══════════
+   * 每棵树独立照片：记录带 tree 字段(green/blue/pink)，切换树时只注入当前树照片 */
   var PHOTOS_DB = "starlit-christmas", STORE = "photos";
-  var photoList = [];       /* [{id, src, caption}] */
+  var currentTree = "blue";     /* 当前树：green / blue / pink */
+  var photoList = [];       /* 当前树的照片 [{id, src, caption}] */
   var dialog = document.getElementById('photo-dialog');
   var focusedPhoto = document.getElementById('focused-photo');
   var focusedCaption = document.getElementById('focused-caption');
@@ -511,10 +515,14 @@
     });
   }
   function refreshTrees() {
-    /* 注入同源 iframe 的 __iceCtrl.photos（版本号递增触发重载） */
+    /* 只注入当前树的照片（版本号递增触发重载） */
     var c = ctrl(); if (!c) return;
     c.photos = photoList;
     c.photosVersion = (c.photosVersion || 0) + 1;
+  }
+  /* 从全量记录里取当前树的照片 */
+  function filterByTree(all) {
+    return (all || []).filter(function (p) { return (p.tree || "blue") === currentTree; });
   }
   function showView(i) {
     if (!photoList.length) return;
@@ -543,7 +551,9 @@
   document.getElementById('photo-input').addEventListener('change', function (e) {
     var files = Array.prototype.slice.call(e.target.files || []);
     if (!files.length) return;
-    var jobs = files.slice(0, 9).map(compressImage);
+    var jobs = files.slice(0, 9).map(function (file) {
+      return compressImage(file).then(function (it) { it.tree = currentTree; return it; });
+    });
     Promise.all(jobs).then(function (items) {
       return openDB().then(function (db) {
         var all = items.map(function (it) { return writeOne(db, it); });
@@ -573,11 +583,18 @@
       showView(idx >= 0 ? idx : 0);
     };
   }
-  frame.addEventListener('load', function () { wireOnPhotoTap(); refreshTrees(); });
+  /* iframe 加载完成：重新读取当前树的照片并注入 */
+  frame.addEventListener('load', function () {
+    wireOnPhotoTap();
+    openDB().then(readAll).then(function (list) {
+      photoList = filterByTree(list);
+      refreshTrees();
+    }).catch(function () {});
+  });
 
-  /* 启动：载入已存照片 */
+  /* 启动：载入已存照片（按当前树过滤） */
   openDB().then(readAll).then(function (list) {
-    photoList = list || [];
+    photoList = filterByTree(list);
     refreshTrees();
   }).catch(function () {});
 
