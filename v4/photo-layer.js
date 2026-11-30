@@ -72,8 +72,8 @@
             caption: p.caption || "",
             aspect: img.width && img.height ? img.width / img.height : 0.8,
             anchor: {
-              y: 0.14 + (i % 5) / 5 * 0.72 + (a - 0.5) * 0.04,   /* 分散整棵树高度 */
-              rad: 0.88 + (a - 0.5) * 0.12,          /* 树面半径（略探出）*/
+              y: 0.16 + (i % 5) / 5 * 0.66 + (a - 0.5) * 0.04,   /* 分散整棵树高度 */
+              rad: 0.70 + (a - 0.5) * 0.10,          /* 树面半径（嵌进树身）*/
               /* 分散绕树一圈（不是挤正面），树自转时轮番出现在正面 */
               angle: (i / Math.max(1, list.length)) * Math.PI * 2 + (a - 0.5) * 0.7
             },
@@ -115,7 +115,7 @@
         var d = sp > 0.05 ? (depth + 0.55 * Math.sin(an.angle)) : depth;
         var depthScale = 0.82 + 0.18 * clamp(d + 1, 0, 1);
         var alpha = 0.55 + 0.45 * clamp(d + 1, 0, 1);
-        var w = 0.48 * f.r * (1 + 0.24 * depthScale) * (1 + sp * 0.55);
+        var w = 0.36 * f.r * (1 + 0.24 * depthScale) * (1 + sp * 0.55);
         var hh = w / it.aspect;
         row.push({ index: i, it: it, x: px, y: py, w: w, h: hh, depth: depth, scale: depthScale, alpha: alpha, sp: sp });
         screens.push({ index: i, x: px, y: py, depth: depth });
@@ -153,7 +153,7 @@
           var d2 = Math.hypot(dx, dy);
           var item = items[s.index];
           if (!item) continue;
-          var cardW = 0.26 * f.r * 1.35;
+          var cardW = 0.20 * f.r * 1.35;
           if (d2 < cardW && (!best || d2 < best.d)) best = { index: s.index, d: d2 };
         }
         this.hit = best;
@@ -237,7 +237,7 @@
         var d = Math.hypot(s.x - px, s.y - py);
         var item = this.items[s.index];
         if (!item) continue;
-        var cardW = 0.26 * f.r * 1.5;
+        var cardW = 0.20 * f.r * 1.5;
         if (d < cardW && (!best || d < best.d)) best = { index: s.index, d: d };
       }
       return best ? best.index : -1;
