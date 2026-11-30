@@ -72,10 +72,10 @@
             caption: p.caption || "",
             aspect: img.width && img.height ? img.width / img.height : 0.8,
             anchor: {
-              y: 0.18 + (i % 4) / 4 * 0.62 + (a - 0.5) * 0.03,
-              rad: 0.9 + (a - 0.5) * 0.08,          // 世界半径（树面略探出）
-              /* 集中在一个面向观众的扇区（-0.9 ~ +0.9 rad），保证正面可见 */
-              angle: -0.9 + (i % 3 + 0.5) / Math.max(3, 1) * 1.8 + (a - 0.5) * 0.22
+              y: 0.14 + (i % 5) / 5 * 0.72 + (a - 0.5) * 0.04,   /* 分散整棵树高度 */
+              rad: 0.88 + (a - 0.5) * 0.12,          /* 树面半径（略探出）*/
+              /* 分散绕树一圈（不是挤正面），树自转时轮番出现在正面 */
+              angle: (i / Math.max(1, list.length)) * Math.PI * 2 + (a - 0.5) * 0.7
             },
             scatter: {
               x: (a - 0.5) * 1.9,
@@ -160,113 +160,72 @@
       }
     },
 
-    /* 主题色金属相框：
-     * 厚重金框(主题色渐变+斜边高光+描边) → 深色内衬 → 照片 → 玻璃反光
-     * hover/hit 时外圈亮起金色光圈，提示"可打开"
-     */
+    /* 参考他人作品的卡片样式：圆角细金边 + 奶油白底 + 轻盈投影
+     * hover 时外圈亮金色光圈提示可点 */
     drawGoldFrame: function (ctx, x, y, w, h, depth, img, isHover) {
       var P = this.themePalette();
-      var bw = Math.max(6, w * 0.10);           // 框宽（加厚）
-      var fr = 4;
+      var fr = 10;                          /* 圆角半径（圆角卡片） */
       var l = x - w / 2, t = y - h / 2;
 
       ctx.save();
 
-      /* 0) hover 外圈发光（暖金晕圈） */
+      /* 0) hover 金色光圈 */
       if (isHover) {
         ctx.shadowColor = "rgba(228,201,142,.95)";
-        ctx.shadowBlur = 26;
-        ctx.strokeStyle = "rgba(255,240,200,.9)";
-        ctx.lineWidth = 2.4;
-        roundRect(ctx, l - 4, t - 4, w + 8, h + 8, fr + 3);
+        ctx.shadowBlur = 24;
+        ctx.strokeStyle = "rgba(255,238,190,.95)";
+        ctx.lineWidth = 2.6;
+        roundRect(ctx, l - 5, t - 5, w + 10, h + 10, fr + 4);
         ctx.stroke();
       }
 
-      /* 1) 主题色金属投影 */
-      ctx.shadowColor = "rgba(0,0,0,.6)";
-      ctx.shadowBlur = 16;
-      ctx.shadowOffsetY = 5;
-      var g = ctx.createLinearGradient(0, t, 0, t + h);
-      g.addColorStop(0, P.hi);
-      g.addColorStop(.15, P.mid);
-      g.addColorStop(.40, P.dark);
-      g.addColorStop(.52, P.core);
-      g.addColorStop(.72, P.edge);
-      g.addColorStop(1, P.deep);
-      ctx.fillStyle = g;
+      /* 1) 卡片投影（轻盈） */
+      ctx.shadowColor = "rgba(0,0,0,.5)";
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 4;
+
+      /* 2) 奶油白卡片底（圆角） */
+      ctx.fillStyle = P.paper;
       roundRect(ctx, l, t, w, h, fr);
       ctx.fill();
       ctx.shadowColor = "transparent";
 
-      /* 2) 外框描边（深色） */
-      ctx.strokeStyle = P.line;
-      ctx.lineWidth = 1.2;
-      roundRect(ctx, l + .6, t + .6, w - 1.2, h - 1.2, fr);
+      /* 3) 细金边（外圈 2px） */
+      ctx.strokeStyle = P.mid;
+      ctx.lineWidth = 2;
+      roundRect(ctx, l + 1, t + 1, w - 2, h - 2, fr - 1);
       ctx.stroke();
 
-      /* 3) 内沿斜边（左上高光 → 右下阴影） */
-      var inner = w - bw * 2, inh = h - bw * 2;
-      var gl = x - inner / 2, gt = y - inh / 2;
-      var g2 = ctx.createLinearGradient(gl, gt, gl + inner, gt + inh);
-      g2.addColorStop(0, P.shi);
-      g2.addColorStop(.20, P.shi2);
-      g2.addColorStop(.72, "rgba(40,30,10,.22)");
-      g2.addColorStop(1, "rgba(20,12,4,.6)");
-      ctx.fillStyle = g2;
-      roundRect(ctx, gl, gt, inner, inh, 3);
-      ctx.fill();
+      /* 4) 内衬细线（金边与照片之间一圈浅金） */
+      ctx.strokeStyle = "rgba(168,138,80,.5)";
+      ctx.lineWidth = 1;
+      var inR = fr - 4;
+      roundRect(ctx, l + 4, t + 4, w - 8, h - 8, Math.max(3, inR));
+      ctx.stroke();
 
-      /* 4) 内衬暗边 */
-      var pl = gl + 5, pt = gt + 5, pw = inner - 10, ph = inh - 10;
-      ctx.fillStyle = P.inn;
-      ctx.fillRect(pl, pt, pw, ph);
-
-      /* 5) 奶油白纸底 + 照片（照片近满铺，仅 4% 细边，清晰真实） */
-      ctx.fillStyle = P.paper;
-      ctx.fillRect(pl + 2, pt + 2, pw - 4, ph - 4);
+      /* 5) 照片（cover 居中，四周留细白边） */
+      var pl = l + 5.5, pt = t + 5.5, pw = w - 11, ph = h - 11;
       if (img) {
-        var padX = (pw - 4) * .04, padY = (ph - 4) * .04;
-        var coverW = pw - 4 - padX * 2, coverH = ph - 4 - padY * 2;
         var iw = img.width || 1, ih = img.height || 1;
-        var scale = Math.max(coverW / iw, coverH / ih);   /* cover 充满纸底 */
+        var scale = Math.max(pw / iw, ph / ih);
         var dw = iw * scale, dh = ih * scale;
         ctx.save();
         ctx.beginPath();
-        ctx.rect(pl + 2 + (pw - 4 - coverW) / 2, pt + 2 + (ph - 4 - coverH) / 2, coverW, coverH);
+        roundRect(ctx, pl, pt, pw, ph, Math.max(2, fr - 6));
         ctx.clip();
-        ctx.drawImage(img, pl + 2 + (pw - 4 - dw) / 2, pt + 2 + (ph - 4 - dh) / 2, dw, dh);
+        ctx.drawImage(img, pl + (pw - dw) / 2, pt + (ph - dh) / 2, dw, dh);
         ctx.restore();
       }
 
-      /* 6) 玻璃反光（极淡，只在边缘，不遮照片） */
-      ctx.save();
-      ctx.globalAlpha = .06;
-      ctx.beginPath();
-      roundRect(ctx, gl, gt, inner, inh, 3);
-      ctx.clip();
-      var rg = ctx.createLinearGradient(x - w, y - h * 1.2, x + w, y + h);
-      rg.addColorStop(0, "rgba(255,255,255,.5)");
-      rg.addColorStop(.25, "rgba(255,255,255,0)");
-      rg.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = rg;
-      ctx.fillRect(x - w, y - h, w * 2, h * 2.2);
-      ctx.restore();
-
-      /* 7) 左上高光弧 + 四角高光点 */
-      ctx.globalAlpha = .5;
-      ctx.strokeStyle = P.shi;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(l + 8, t + 2.4);
-      ctx.lineTo(x + w / 2 - 10, t + 2.4);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = P.shi;
-      ctx.beginPath();
-      ctx.arc(x - w / 2 + bw * .55, y - h / 2 + bw * .55, 1.6, 0, 7);
-      ctx.arc(x + w / 2 - bw * .55, y - h / 2 + bw * .55, 1.2, 0, 7);
-      ctx.arc(x - w / 2 + bw * .55, y + h / 2 - bw * .55, 1.2, 0, 7);
-      ctx.fill();
+      /* 6) 悬停时的顶部微高光（不遮照片） */
+      if (isHover) {
+        ctx.globalAlpha = .18;
+        ctx.fillStyle = "rgba(255,244,200,.8)";
+        ctx.beginPath();
+        roundRect(ctx, l + 2, t + 2, w - 4, h * .35, fr - 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
       ctx.restore();
     },
 
