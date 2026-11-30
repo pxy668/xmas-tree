@@ -58,14 +58,14 @@
   }
 
   /* ── 中部标题 ───────────────────────── */
-  .intro{position:fixed;left:6.4%;top:21%;z-index:8;pointer-events:none}
-  .intro-kicker{display:flex;align-items:center;gap:10px;color:#9db4c2;font-size:12px;
-    letter-spacing:.22em;margin-bottom:18px}
+  .intro{position:fixed;left:6.4%;top:17%;z-index:8;pointer-events:none}
+  .intro-kicker{display:flex;align-items:center;gap:10px;color:#9db4c2;font-size:11px;
+    letter-spacing:.22em;margin-bottom:14px}
   .intro-kicker span{width:34px;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
-  .intro h1{margin:0;font-size:clamp(46px,7vw,88px);line-height:1.02;font-weight:600;color:#eef3f6;
+  .intro h1{margin:0;font-size:clamp(34px,4.6vw,60px);line-height:1.05;font-weight:600;color:#eef3f6;
     letter-spacing:.02em;text-shadow:0 0 42px rgba(156,222,255,.35)}
   .intro h1 .title-period{color:var(--gold)}
-  .intro-copy{margin:22px 0 0;color:#9db4c2;font-size:15px;line-height:1.9;letter-spacing:.14em}
+  .intro-copy{margin:16px 0 0;color:#9db4c2;font-size:13px;line-height:1.8;letter-spacing:.12em}
 
   /* ── 底部 ───────────────────────────── */
   .footer{position:fixed;bottom:28px;left:40px;right:40px;z-index:8;
@@ -151,6 +151,13 @@
     background:var(--sw,#e4c98e);transition:transform .15s}
   .swatch:hover{transform:scale(1.12)}
   .swatch.active{border-color:#eef3f6;box-shadow:0 0 0 2px rgba(156,222,255,.35)}
+  .text-edit{display:flex;flex-direction:column;gap:7px;margin-top:4px}
+  .text-edit input{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);
+    border-radius:7px;background:#0e1a24;color:#eef3f6;font:inherit;font-size:12.5px;
+    letter-spacing:.05em;outline:none;transition:border-color .2s}
+  .text-edit input:focus{border-color:rgba(156,222,255,.5)}
+  .text-edit input::placeholder{color:#5a707c}
+  .text-edit small{color:#5a707c;font-size:10.5px;letter-spacing:.06em;margin-top:2px}
   .panel .text-button{display:block;width:100%;margin-top:14px;padding:10px;border:1px solid var(--line);
     background:transparent;color:#c4d2da;font:inherit;font-size:12px;letter-spacing:.14em;border-radius:8px;
     cursor:pointer;transition:background .2s}
@@ -209,8 +216,8 @@
 
   <main class="intro">
     <span class="intro-kicker"><span></span>许一个冬天的愿望</span>
-    <h1>Merry<br />Christmas<span class="title-period">.</span></h1>
-    <p class="intro-copy">把平凡的瞬间，<br />变成一整棵树的星光。</p>
+    <h1><span id="edit-line1-view">Merry</span><br /><span id="edit-line2-view">Christmas</span><span class="title-period">.</span></h1>
+    <p class="intro-copy" id="edit-line3-view">把平凡的瞬间，<br />变成一整棵树的星光。</p>
   </main>
 
   <footer class="footer">
@@ -232,6 +239,12 @@
       <button class="swatch active" id="th-ice" style="--sw:#7fd8b0" data-tree="./v4/lantern.html" data-tree-id="green" aria-label="平安夜灯火（绿）" title="平安夜灯火 · 绿"></button>
       <button class="swatch" id="th-gold" style="--sw:#9cdEFF" data-tree="./v4/ice.html" data-tree-id="blue" aria-label="冰晶回旋（蓝）" title="冰晶回旋 · 蓝"></button>
       <button class="swatch" id="th-rose" style="--sw:#f2b8c6" data-tree="./v4/rose.html" data-tree-id="pink" aria-label="玫瑰星愿（粉）" title="玫瑰星愿 · 粉"></button>
+    </div>
+    <div class="theme-label">左侧文字（可修改）</div>
+    <div class="text-edit">
+      <input type="text" id="edit-line1" maxlength="16" placeholder="Merry" value="Merry" />
+      <input type="text" id="edit-line2" maxlength="16" placeholder="Christmas" value="Christmas" />
+      <input type="text" id="edit-line3" maxlength="24" placeholder="把平凡的瞬间，变成一整棵树的星光。" value="把平凡的瞬间，变成一整棵树的星光。" />
     </div>
     <button class="text-button" id="hide-ui-button">隐藏界面，沉浸赏树 <kbd>H</kbd></button>
   </aside>
@@ -348,6 +361,46 @@
       });
     });
   }
+
+  /* 左侧文字可修改：输入实时更新 + localStorage 持久化 */
+  var TXT_KEY = "xmas-intro-text";
+  var txtInputs = [
+    { in: 'edit-line1', out: 'edit-line1-view' },
+    { in: 'edit-line2', out: 'edit-line2-view' },
+    { in: 'edit-line3', out: 'edit-line3-view' }
+  ];
+  function applyText(saved){
+    if (!saved) return;
+    txtInputs.forEach(function(pair){
+      var v = saved[pair.in];
+      if (typeof v === 'string' && v.trim() !== ''){
+        var inp = document.getElementById(pair.in); if (inp) inp.value = v;
+        var out = document.getElementById(pair.out); if (out) out.textContent = v;
+      }
+    });
+  }
+  function collectText(){
+    var obj = {};
+    txtInputs.forEach(function(pair){
+      var inp = document.getElementById(pair.in);
+      obj[pair.in] = inp ? inp.value : '';
+    });
+    return obj;
+  }
+  txtInputs.forEach(function(pair){
+    var inp = document.getElementById(pair.in);
+    if (!inp) return;
+    inp.addEventListener('input', function(){
+      var out = document.getElementById(pair.out);
+      if (out) out.textContent = inp.value || ' ';
+      try { localStorage.setItem(TXT_KEY, JSON.stringify(collectText())); } catch(e){}
+    });
+  });
+  /* 启动回填已保存的文字 */
+  try {
+    var savedTxt = localStorage.getItem(TXT_KEY);
+    if (savedTxt) applyText(JSON.parse(savedTxt));
+  } catch(e){}
 
   /* ═══════════ 音乐系统：双曲目播放列表 ═══════════
    * 曲目0《Last Christmas》= 本地 mp3
