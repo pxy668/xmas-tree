@@ -84,7 +84,16 @@
     50%{transform:rotate(360deg) scale(1.25);filter:brightness(1.5)}
   }
   .intro-copy{margin:16px 0 0;color:#9db4c2;font-size:13px;line-height:1.8;letter-spacing:.12em;
-    transition:color .3s}
+    transition:color .3s;pointer-events:auto;cursor:default;user-select:none;
+    display:inline-block;padding:6px 8px;border-radius:8px;
+    animation:copyGlow 5s ease-in-out infinite}
+  .intro-copy:hover{color:#ffe9b0;
+    text-shadow:0 0 16px rgba(228,201,142,.8),0 0 40px rgba(228,201,142,.4)}
+  /* 副标语呼吸光 */
+  @keyframes copyGlow{
+    0%,100%{text-shadow:0 0 10px rgba(156,222,255,.18)}
+    50%{text-shadow:0 0 22px rgba(228,201,142,.35)}
+  }
   .intro:hover .intro-copy{color:#d9c9a0}
 
   /* 点击散落的小星光 */
@@ -758,10 +767,12 @@
     if (g === 'pinch') gestureText.textContent = '捏合 → 打开照片';
   }
 
-  /* ═══════════ 标题互动：磁性跟随 + 悬停发光 + 点击星散 ═══════════ */
+  /* ═══════════ 左侧文字互动：磁性跟随 + 悬停发光 + 点击星散 ═══════════ */
   (function () {
     var intro = document.querySelector('.intro');
     var h1 = document.querySelector('.intro h1');
+    var copy = document.querySelector('.intro-copy');
+    var kicker = document.querySelector('.intro-kicker');
     if (!intro || !h1) return;
     var rAF = 0, tx = 0, ty = 0, cx = 0, cy = 0;
 
@@ -791,14 +802,14 @@
       else intro.style.transform = 'translate(0px,0px)';
     }
 
-    /* 点击标题：散出一圈小星光 */
-    h1.addEventListener('click', function (e) {
+    /* 点击任意文字区元素：散出一圈小星光 */
+    function sparkOn(e) {
       var n = 10, i;
       for (i = 0; i < n; i++) {
         var s = document.createElement('span');
         s.className = 'title-spark';
         var ang = Math.random() * Math.PI * 2;
-        var dist = 60 + Math.random() * 80;
+        var dist = 50 + Math.random() * 80;
         s.style.left = e.clientX + 'px';
         s.style.top = e.clientY + 'px';
         s.style.setProperty('--dx', Math.cos(ang) * dist + 'px');
@@ -808,13 +819,19 @@
         document.body.appendChild(s);
         (function (el) { setTimeout(function () { el.remove(); }, 820); })(s);
       }
-    });
+    }
+    h1.addEventListener('click', sparkOn);
+    if (copy) copy.addEventListener('click', sparkOn);
+    if (kicker) kicker.addEventListener('click', sparkOn);
 
-    /* 移动端：轻点标题也散星光 */
-    h1.addEventListener('pointerdown', function (e) {
+    /* 移动端：轻点文字区也散星光 */
+    function touchGuard(e) {
       if (e.pointerType !== 'touch') return;
       e.stopPropagation();
-    });
+    }
+    h1.addEventListener('pointerdown', touchGuard);
+    if (copy) copy.addEventListener('pointerdown', touchGuard);
+    if (kicker) kicker.addEventListener('pointerdown', touchGuard);
   })();
 })();
 </script>
