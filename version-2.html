@@ -30,11 +30,11 @@
         <button class="icon-button" id="fullscreen-button" aria-label="进入全屏" title="进入全屏"></button>
       </div>
     </header>
-    <nav class="edition-nav ui" aria-label="切换版本"><a href="./version-1.html" data-edition-link="1">初雪 <span>V1</span></a><a href="./version-2.html" data-edition-link="2">星芒 <span>V2</span></a><a href="./version-3.html" data-edition-link="3">光影 <span>V3</span></a><a href="./version-4.html" data-edition-link="4">雪松 <span>V4</span></a></nav>
+    <nav class="edition-nav ui" aria-label="切换版本"><a href="./version-1.html" data-edition-link="1">初雪 <span>V1</span></a><a href="./version-2.html" data-edition-link="2">星芒 <span>V2</span></a><a href="./version-3.html" data-edition-link="3">光影 <span>V3</span></a></nav>
     <main class="intro ui">
-      <span class="intro-kicker"><span></span>许一个冬天的愿望</span>
-      <h1>Merry<br />Christmas<span class="title-period">.</span></h1>
-      <p class="intro-copy">把平凡的瞬间，<br />变成一整棵树的星光。</p>
+      <span class="intro-kicker"><span></span><em id="t-kicker" style="font-style:normal">许一个冬天的愿望</em></span>
+      <h1><span id="t-h1a">Merry</span><br /><span id="t-h1b">Christmas</span><span class="title-period">.</span></h1>
+      <p class="intro-copy" id="t-copy">把平凡的瞬间，<br />变成一整棵树的星光。</p>
       <button class="gesture-button" id="gesture-button"><span id="gesture-icon"></span><span id="gesture-button-label">开启手势魔法</span><span class="button-arrow">↗</span></button>
       <p class="privacy-note" id="privacy-note">允许摄像头，试试隔空点亮圣诞</p>
       <button class="guide-link" id="guide-button">怎么玩 <span>↗</span></button>
@@ -55,6 +55,13 @@
       <label class="setting-range" for="hand-sensitivity"><span>手势灵敏度<span id="hand-sensitivity-value">100%</span></span><input type="range" min="50" max="150" value="100" id="hand-sensitivity" /></label>
       <div class="theme-label">圣诞的颜色</div>
       <div class="theme-options"><button class="swatch active" data-theme="gold" aria-label="香槟金" aria-pressed="true" title="香槟金"></button><button class="swatch" data-theme="ice" aria-label="冰雪蓝" aria-pressed="false" title="冰雪蓝"></button><button class="swatch" data-theme="rose" aria-label="玫瑰金" aria-pressed="false" title="玫瑰金"></button></div>
+      <div class="theme-label">文字（可替换）</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:6px">
+        <input id="edit-kicker" type="text" maxlength="20" placeholder="许一个冬天的愿望" style="width:100%;padding:8px 10px;border:1px solid rgba(228,201,142,.3);border-radius:4px;background:#111a20;color:#e8e3d5;font:inherit;font-size:11px;outline:none" />
+        <input id="edit-h1a" type="text" maxlength="12" placeholder="Merry" style="width:100%;padding:8px 10px;border:1px solid rgba(228,201,142,.3);border-radius:4px;background:#111a20;color:#e8e3d5;font:inherit;font-size:11px;outline:none" />
+        <input id="edit-h1b" type="text" maxlength="12" placeholder="Christmas" style="width:100%;padding:8px 10px;border:1px solid rgba(228,201,142,.3);border-radius:4px;background:#111a20;color:#e8e3d5;font:inherit;font-size:11px;outline:none" />
+        <input id="edit-copy" type="text" maxlength="40" placeholder="把平凡的瞬间，变成一整棵树的星光。" style="width:100%;padding:8px 10px;border:1px solid rgba(228,201,142,.3);border-radius:4px;background:#111a20;color:#e8e3d5;font:inherit;font-size:11px;outline:none" />
+      </div>
       <button class="text-button" id="hide-ui-button">隐藏界面，沉浸赏树 <kbd>H</kbd></button>
     </aside>
     <div class="camera-panel ui" id="camera-panel" hidden>
@@ -99,6 +106,56 @@
         }
         setTimeout(tick, 1200);
       })();
+    </script>
+    <script>
+    /* 左侧三处文字可替换：实时更新 + localStorage 记忆（按版本独立存储） */
+    (function () {
+      var KEY = 'xmas-intro-text-v' + (document.body.getAttribute('data-edition') || '1');
+      var map = [
+        { input: 'edit-kicker', el: 't-kicker', mode: 'text' },
+        { input: 'edit-h1a',    el: 't-h1a',    mode: 'text' },
+        { input: 'edit-h1b',    el: 't-h1b',    mode: 'text' },
+        { input: 'edit-copy',   el: 't-copy',   mode: 'copy' }
+      ];
+      var saved = {};
+      try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+
+      function render(mode, el, val) {
+        if (!el) return;
+        if (mode === 'copy') {
+          /* 副标语：按第一个中文逗号分成两行 */
+          var i = val.indexOf('\uFF0C');
+          if (i > -1) {
+            el.innerHTML = '';
+            el.appendChild(document.createTextNode(val.slice(0, i + 1)));
+            el.appendChild(document.createElement('br'));
+            el.appendChild(document.createTextNode(val.slice(i + 1)));
+          } else {
+            el.textContent = val;
+          }
+        } else {
+          el.textContent = val;
+        }
+      }
+
+      map.forEach(function (m) {
+        var inp = document.getElementById(m.input);
+        var el = document.getElementById(m.el);
+        if (!inp || !el) return;
+        var v = saved[m.input];
+        if (typeof v === 'string' && v.trim() !== '') {
+          inp.value = v;
+          render(m.mode, el, v);
+        } else {
+          inp.value = el.textContent.trim();
+        }
+        inp.addEventListener('input', function () {
+          render(m.mode, el, inp.value);
+          saved[m.input] = inp.value;
+          try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+        });
+      });
+    })();
     </script>
   </body>
 </html>
