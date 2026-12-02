@@ -1,839 +1,136 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-<meta charset="utf-8" />
-<script>
-  /* 兜底：某些内置浏览器不保存服务端下发的 HttpOnly Cookie，
-     这里补写一份同值的，保证后续 js/css/iframe 请求不被 403 拦截 */
-  try {
-    document.cookie = "__wb_rsc=c47f488e6554f8681ef5e60b3d4ccf9e; path=/; max-age=2592000; secure; samesite=none";
-  } catch (e) {}
-</script>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#050d17" />
-<meta name="description" content="一棵冰晶闪耀的圣诞树。让星光为你停留。" />
-<title>星愿圣诞 · A little Christmas magic</title>
-<style>
-  :root{
-    --line:rgba(156,222,255,.16);
-    --gold:#e4c98e; --ink:#eef3f6; --dim:#8fa2ad;
-    --panel:rgba(8,18,26,.90);
-  }
-  *{box-sizing:border-box}
-  html,body{height:100%;margin:0}
-  body{
-    background:#050d17; color:var(--ink); overflow:hidden;
-    font-family:"Songti SC","Noto Serif SC","PingFang SC",Georgia,serif;
-  }
-  #stage-frame{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:#050d17}
-  /* 最开始的版本：隐藏外层壳 UI，由 iframe 内 version-3 自带完整交互接管
-     （V1~V4 版本导航 / 三色切换 / 照片上传 / 手势 / 音乐） */
-  body > .header, body > .intro, body > .footer, body > .vignette,
-  #settings-panel, #music-panel, #gesture-status, #gesture-button,
-  #upload-button, .interaction-tip, #photo-dialog { display:none !important; }
-  .vignette{position:fixed;inset:0;pointer-events:none;z-index:5;
-    background:radial-gradient(ellipse at 62% 45%,transparent 35%,rgba(3,8,12,.55) 100%)}
-
-  /* ── 顶栏 ───────────────────────────── */
-  .header{
-    position:fixed;top:0;left:0;width:100%;padding:22px 34px;z-index:10;
-    display:flex;align-items:center;justify-content:space-between;gap:12px;
-    pointer-events:none;
-  }
-  .header .tools{display:flex;gap:6px;pointer-events:auto}
-  .brand{display:inline-flex;align-items:center;gap:9px;text-decoration:none;color:#e8d7af;
-    letter-spacing:.06em;font-size:15px;pointer-events:auto;white-space:nowrap}
-  .brand .brand-star{color:var(--gold)}
-  .gold-link{display:inline-flex;align-items:center;gap:7px;text-decoration:none;color:var(--gold);
-    font-size:13px;letter-spacing:.08em;opacity:.9;padding:6px 13px;margin-left:16px;
-    border:1px solid rgba(228,201,142,.35);border-radius:999px;transition:.2s;white-space:nowrap;
-    background:rgba(228,201,142,.07);pointer-events:auto}
-  .gold-link:hover{opacity:1;border-color:rgba(228,201,142,.7);background:rgba(228,201,142,.16);box-shadow:0 0 14px rgba(228,201,142,.25)}
-  .brand small{color:var(--dim);font-size:11px;margin-left:8px;letter-spacing:.08em}
-  .icon-button{
-    width:40px;height:40px;display:grid;place-items:center;border-radius:50%;
-    color:#c9d4da;background:transparent;border:0;cursor:pointer;position:relative;
-    transition:background .2s;font-size:16px;line-height:1;
-  }
-  .icon-button:hover{background:#ffffff12}
-  .icon-button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-  #sound-button.playing::before{
-    content:"";position:absolute;right:8px;top:8px;width:7px;height:7px;border-radius:50%;
-    background:#7fd8a4;box-shadow:0 0 8px #7fd8a4;
-  }
-
-  /* ── 中部标题（可互动）───────────────────────── */
-  .intro{position:fixed;left:6.4%;top:17%;z-index:8;pointer-events:none;
-    transition:transform .25s cubic-bezier(.22,1,.36,1)}
-  .intro h1{pointer-events:auto;display:inline-block}
-  .intro-kicker{display:flex;align-items:center;gap:10px;color:#9db4c2;font-size:11px;
-    letter-spacing:.22em;margin-bottom:14px}
-  .intro-kicker span{width:34px;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
-  .intro h1{margin:0;font-size:clamp(34px,4.6vw,60px);line-height:1.05;font-weight:600;color:#eef3f6;
-    letter-spacing:.02em;cursor:default;user-select:none;
-    text-shadow:0 0 42px rgba(156,222,255,.35);
-    animation:introBreath 4.5s ease-in-out infinite}
-  .intro h1 span{display:inline-block;transition:transform .22s cubic-bezier(.22,1,.36,1),color .3s,text-shadow .3s}
-  .intro h1 .title-period{color:var(--gold)}
-  /* hover 单行：上浮+金色辉光 */
-  .intro h1 span:hover{transform:translateY(-6px) scale(1.04);color:#ffe9b0;
-    text-shadow:0 0 24px rgba(228,201,142,.9),0 0 60px rgba(228,201,142,.5)}
-  .intro h1:hover .title-period{animation:periodSpin 1.2s ease-in-out infinite}
-  /* 标题整体呼吸光晕 */
-  @keyframes introBreath{
-    0%,100%{text-shadow:0 0 30px rgba(156,222,255,.28),0 0 60px rgba(156,222,255,.12)}
-    50%{text-shadow:0 0 44px rgba(228,201,142,.4),0 0 90px rgba(228,201,142,.18)}
-  }
-  @keyframes periodSpin{
-    0%,100%{transform:rotate(0deg) scale(1);filter:brightness(1)}
-    50%{transform:rotate(360deg) scale(1.25);filter:brightness(1.5)}
-  }
-  .intro-copy{margin:16px 0 0;color:#9db4c2;font-size:13px;line-height:1.8;letter-spacing:.12em;
-    transition:color .3s;pointer-events:auto;cursor:default;user-select:none;
-    display:inline-block;padding:6px 8px;border-radius:8px;
-    animation:copyGlow 5s ease-in-out infinite}
-  .intro-copy:hover{color:#ffe9b0;
-    text-shadow:0 0 16px rgba(228,201,142,.8),0 0 40px rgba(228,201,142,.4)}
-  /* 副标语呼吸光 */
-  @keyframes copyGlow{
-    0%,100%{text-shadow:0 0 10px rgba(156,222,255,.18)}
-    50%{text-shadow:0 0 22px rgba(228,201,142,.35)}
-  }
-  .intro:hover .intro-copy{color:#d9c9a0}
-
-  /* 点击散落的小星光 */
-  .title-spark{position:fixed;width:6px;height:6px;border-radius:50%;pointer-events:none;z-index:40;
-    background:radial-gradient(circle,#ffe9b0 0%,rgba(228,201,142,0) 70%);
-    animation:tSpark .8s ease-out forwards}
-  @keyframes tSpark{
-    from{opacity:1;transform:translate(0,0) scale(1)}
-    to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.2)}
-  }
-
-  /* ── 底部 ───────────────────────────── */
-  .footer{position:fixed;bottom:28px;left:40px;right:40px;z-index:8;
-    display:flex;align-items:center;justify-content:space-between;gap:16px;pointer-events:none}
-  .footer>*{pointer-events:auto}
-  .interaction-tip{color:#6f828d;font-size:12px;letter-spacing:.1em;white-space:nowrap}
-  .footer-actions{display:flex;align-items:center;gap:10px}
-  .gesture-button,.photo-upload{
-    display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(156,222,255,.28);
-    color:#d8e7ee;background:rgba(156,222,255,.08);padding:9px 15px;border-radius:999px;
-    font-size:12.5px;letter-spacing:.08em;cursor:pointer;transition:background .2s,color .2s;
-    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);white-space:nowrap}
-  .gesture-button:hover,.photo-upload:hover{background:rgba(156,222,255,.18)}
-  .gesture-button.active{background:rgba(127,216,164,.18);border-color:rgba(127,216,164,.5);color:#9fe8c3}
-
-  .gesture-status{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:25;
-    display:flex;align-items:center;gap:8px;padding:7px 16px;border-radius:999px;
-    background:rgba(8,18,26,.92);border:1px solid rgba(156,222,255,.2);font-size:12.5px;
-    color:#d8e7ee;letter-spacing:.08em;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-  .gesture-status .gs-dot{width:8px;height:8px;border-radius:50%;background:#7fd8a4;box-shadow:0 0 8px #7fd8a4;animation:gsPulse 1.6s infinite}
-  @keyframes gsPulse{0%,100%{opacity:1}50%{opacity:.35}}
-
-  /* 照片查看对话框（金色相框风格） */
-  .photo-dialog{border:1px solid rgba(228,201,142,.45);border-radius:18px;padding:26px;
-    background:linear-gradient(160deg,#241707,#120b02) padding-box;color:#f0e6c8;
-    max-width:min(600px,92vw);width:92vw;box-shadow:0 0 18px rgba(228,201,142,.25),0 24px 80px rgba(0,0,0,.6)}
-  .photo-dialog::backdrop{background:rgba(2,6,10,.8);backdrop-filter:blur(8px)}
-  .photo-dialog[open]{display:block}
-  .dialog-close{position:absolute;right:14px;top:12px;background:none;border:0;color:#cfa94f;font-size:24px;cursor:pointer;transition:.2s}
-  .dialog-close:hover{color:#ffe9a8}
-  .photo-view{text-align:center}
-  .photo-view .frame{
-    display:inline-block;padding:12px;border-radius:14px;position:relative;
-    background:linear-gradient(180deg,#f6e0a0 0%,#dcb058 22%,#8a6423 46%,#edcf80 60%,#b98c33 82%,#6f4e17 100%);
-    box-shadow:inset 0 0 0 1px #4a320c,0 18px 50px rgba(0,0,0,.6);}
-  .photo-view .frame::after{content:"";position:absolute;inset:5px;border-radius:9px;box-shadow:inset 0 0 0 1px rgba(255,244,200,.5),inset 0 1px 6px rgba(255,240,190,.55)}
-  .photo-view img{display:block;max-width:min(480px,76vw);max-height:56vh;border-radius:7px;
-    box-shadow:0 4px 18px rgba(0,0,0,.55);outline:1px solid #241505}
-  .photo-view span{display:block;margin-top:14px;color:#d9c48a;font-size:13px;letter-spacing:.08em}
-  .photo-navigation{display:flex;align-items:center;justify-content:center;gap:22px;margin-top:18px}
-  .photo-navigation button{background:rgba(228,201,142,.08);border:1px solid rgba(228,201,142,.35);color:#e8d7af;font-size:20px;cursor:pointer;padding:8px 16px;border-radius:50%;transition:background .2s}
-  .photo-navigation button:hover{background:rgba(228,201,142,.2)}
-  .photo-navigation span{color:#a98f52;font-size:12px;letter-spacing:.14em;min-width:48px;text-align:center}
-  .remove-photo{margin:14px auto 0;display:block;padding:7px 18px;border:1px solid rgba(255,120,120,.35);border-radius:999px;background:transparent;color:#ff9b9b;font-size:12px;letter-spacing:.1em;cursor:pointer}
-  .remove-photo:hover{background:rgba(255,120,120,.12)}
-  .photo-note{text-align:center;color:#9c864f;font-size:12px;margin-top:14px;letter-spacing:.12em}
-  @media (max-width:760px){
-    .footer-actions{flex-direction:column;align-items:flex-start;gap:7px}
-    .gesture-status{bottom:120px}
-  }
-
-  /* ── 面板 ───────────────────────────── */
-  .panel{
-    position:fixed;right:34px;top:78px;z-index:12;width:296px;padding:20px;
-    background:rgba(8,18,26,.94);border:1px solid var(--line);border-radius:12px;
-    backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
-    box-shadow:0 20px 70px rgba(0,0,0,.5);display:none;
-  }
-  .panel.open{display:block;animation:pop .18s ease-out}
-  @keyframes pop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-  .panel-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;
-    font-size:13px;letter-spacing:.14em;color:#d8e3e9}
-  .panel-heading button{background:none;border:0;color:#8fa2ad;font-size:18px;cursor:pointer;line-height:1;padding:4px}
-  .panel-heading button:hover{color:#eef3f6}
-  .setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;
-    font-size:13px;color:#c4d2da;padding:9px 0;letter-spacing:.05em;cursor:pointer}
-  .switch{position:relative;width:42px;height:23px;border-radius:999px;background:#16242e;
-    border:1px solid rgba(156,222,255,.2);cursor:pointer;transition:background .2s;flex:0 0 auto}
-  .switch::after{content:"";position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;
-    background:#6f828d;transition:transform .2s,background .2s}
-  input:checked + .switch{background:rgba(156,222,255,.28)}
-  input:checked + .switch::after{transform:translateX(19px);background:#9cdEFF}
-  .setting-row input[type=checkbox]{position:absolute;opacity:0;width:0;height:0}
-  .setting-range{padding:9px 0}
-  .setting-range > span{display:flex;justify-content:space-between;font-size:13px;color:#c4d2da;letter-spacing:.05em}
-  .setting-range input[type=range]{width:100%;margin-top:9px;appearance:none;-webkit-appearance:none;height:3px;
-    border-radius:999px;background:#16242e;outline:none}
-  .setting-range input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;
-    width:16px;height:16px;border-radius:50%;background:#9cdEFF;cursor:pointer;box-shadow:0 0 10px rgba(156,222,255,.6)}
-  .theme-label{margin:12px 0 10px;font-size:12px;color:#8fa2ad;letter-spacing:.18em}
-  .theme-options{display:flex;gap:10px}
-  .swatch{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;
-    background:var(--sw,#e4c98e);transition:transform .15s}
-  .swatch:hover{transform:scale(1.12)}
-  .swatch.active{border-color:#eef3f6;box-shadow:0 0 0 2px rgba(156,222,255,.35)}
-  .text-edit{display:flex;flex-direction:column;gap:7px;margin-top:4px}
-  .text-edit input{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);
-    border-radius:7px;background:#0e1a24;color:#eef3f6;font:inherit;font-size:12.5px;
-    letter-spacing:.05em;outline:none;transition:border-color .2s}
-  .text-edit input:focus{border-color:rgba(156,222,255,.5)}
-  .text-edit input::placeholder{color:#5a707c}
-  .text-edit small{color:#5a707c;font-size:10.5px;letter-spacing:.06em;margin-top:2px}
-  .panel .text-button{display:block;width:100%;margin-top:14px;padding:10px;border:1px solid var(--line);
-    background:transparent;color:#c4d2da;font:inherit;font-size:12px;letter-spacing:.14em;border-radius:8px;
-    cursor:pointer;transition:background .2s}
-  .panel .text-button:hover{background:#ffffff0c;color:#eef3f6}
-
-  /* ── 音乐面板 ───────────────────────── */
-  .music-cover{margin-bottom:12px;padding:14px;border-radius:10px;text-align:center;
-    background:linear-gradient(160deg,rgba(156,222,255,.14),rgba(228,201,142,.08))}
-  .music-cover strong{display:block;font-size:14px;color:#eef3f6;letter-spacing:.06em;margin:6px 0 2px}
-  .music-cover small{color:#8fa2ad;font-size:11px;letter-spacing:.12em}
-  .music-progress{height:3px;border-radius:999px;background:#16242e;margin:14px 0 6px;overflow:hidden}
-  .music-progress i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#9cdEFF,var(--gold));transition:width .4s linear}
-  .music-row{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#8fa2ad;letter-spacing:.08em;margin-top:10px}
-  .music-controls{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:14px}
-  .music-controls button{background:none;border:0;color:#d8e3e9;font-size:15px;cursor:pointer;line-height:1;
-    width:38px;height:38px;border-radius:50%;display:grid;place-items:center;transition:background .2s;letter-spacing:0}
-  .music-controls button#music-play{font-size:22px;width:52px;height:52px;background:rgba(156,222,255,.16);border:1px solid rgba(156,222,255,.35)}
-  .music-controls button:hover{background:#ffffff12}
-  .music-note{font-size:11px;color:#6f828d;letter-spacing:.06em;margin-top:12px;text-align:center}
-
-  /* ── 其它 ───────────────────────────── */
-  .toast{position:fixed;left:50%;top:96px;transform:translateX(-50%) translateY(-10px);z-index:30;
-    padding:10px 22px;border:1px solid var(--line);background:rgba(8,18,26,.94);border-radius:999px;
-    font-size:13px;letter-spacing:.08em;color:#dce8ee;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap}
-  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-  @media (max-width:760px){
-    .header{padding:14px 16px}
-    .brand small{display:none}
-    .intro{left:6%;top:16%}
-    .intro-copy{font-size:13px}
-    .footer{left:16px;right:16px;bottom:16px;flex-wrap:wrap}
-    .interaction-tip{display:none}
-    .panel{right:14px;top:66px;width:min(296px,calc(100vw - 28px))}
-  }
-</style>
-</head>
-<body>
-  <iframe id="stage-frame" src="./version-3.html" title="星愿圣诞 · 金色光影" allow="autoplay; fullscreen"></iframe>
-  <!-- 最开始的版本：外层壳 UI 用 CSS 隐藏（保留 DOM 供 JS 引用不报错），
-       使用 version-3 自带完整交互（V1~V4 版本导航 / 三色切换 / 照片 / 手势 / 音乐）-->
-  <div class="vignette" aria-hidden="true"></div>
-
-  <header class="header">
-    <a class="brand" href="./" aria-label="星愿圣诞首页"><span class="brand-star">✳</span><span>星愿圣诞<small>A little Christmas magic</small></span></a>
-    <div class="tools">
-      <button class="icon-button" id="sound-button" aria-label="开启音乐" title="开启音乐"></button>
-      <button class="icon-button" id="settings-button" aria-label="场景设置" aria-expanded="false" title="场景设置"></button>
-      <button class="icon-button" id="fullscreen-button" aria-label="进入全屏" title="进入全屏"></button>
-    </div>
-  </header>
-
-  <main class="intro">
-    <span class="intro-kicker"><span></span>许一个冬天的愿望</span>
-    <h1><span id="edit-line1-view">Merry</span><br /><span id="edit-line2-view">Christmas</span><span class="title-period">.</span></h1>
-    <p class="intro-copy" id="edit-line3-view">把平凡的瞬间，<br />变成一整棵树的星光。</p>
-  </main>
-
-  <footer class="footer">
-    <div class="footer-actions">
-      <button class="gesture-button" id="gesture-button"><span>✋</span><span id="gesture-label">开启手势魔法</span></button>
-      <button class="photo-upload" id="upload-button">挂上我的照片 <span>＋</span></button>
-    </div>
-    <span class="interaction-tip">拖动旋转 · 轻点点亮星光 · 张掌散开 · 握拳聚拢</span>
-  </footer>
-
-  <!-- 设置面板 -->
-  <aside class="panel" id="settings-panel" aria-label="场景设置">
-    <div class="panel-heading"><span>让圣诞，更像你</span><button id="close-settings" aria-label="关闭设置">×</button></div>
-    <label class="setting-row" for="snow-toggle">漫天飘雪<input type="checkbox" id="snow-toggle" checked role="switch"/><span class="switch"></span></label>
-    <label class="setting-row" for="rotate-toggle">缓缓旋转<input type="checkbox" id="rotate-toggle" checked role="switch"/><span class="switch"></span></label>
-    <div class="setting-range"><span>星光亮度<span id="glow-value">70%</span></span><input type="range" id="glow-range" min="30" max="130" value="100"/></div>
-    <div class="theme-label">圣诞树</div>
-    <div class="theme-options">
-      <button class="swatch active" id="th-ice" style="--sw:#7fd8b0" data-tree="./v4/lantern.html" data-tree-id="green" aria-label="平安夜灯火（绿）" title="平安夜灯火 · 绿"></button>
-      <button class="swatch" id="th-gold" style="--sw:#9cdEFF" data-tree="./v4/ice.html" data-tree-id="blue" aria-label="冰晶回旋（蓝）" title="冰晶回旋 · 蓝"></button>
-      <button class="swatch" id="th-rose" style="--sw:#f2b8c6" data-tree="./v4/rose.html" data-tree-id="pink" aria-label="玫瑰星愿（粉）" title="玫瑰星愿 · 粉"></button>
-    </div>
-    <div class="theme-label">左侧文字（可修改）</div>
-    <div class="text-edit">
-      <input type="text" id="edit-line1" maxlength="16" placeholder="Merry" value="Merry" />
-      <input type="text" id="edit-line2" maxlength="16" placeholder="Christmas" value="Christmas" />
-      <input type="text" id="edit-line3" maxlength="24" placeholder="把平凡的瞬间，变成一整棵树的星光。" value="把平凡的瞬间，变成一整棵树的星光。" />
-    </div>
-    <button class="text-button" id="hide-ui-button">隐藏界面，沉浸赏树 <kbd>H</kbd></button>
-  </aside>
-
-  <!-- 音乐面板 -->
-  <aside class="panel" id="music-panel" aria-label="圣诞音乐">
-    <div class="panel-heading"><span>圣诞音乐</span><button id="close-music" aria-label="收起音乐面板">×</button></div>
-    <div class="music-cover"><span style="font-size:26px">♪</span><strong id="music-title">Last Christmas</strong><small id="music-subtitle">TAYLOR SWIFT</small></div>
-    <div class="music-progress"><i id="music-bar"></i></div>
-    <div class="music-controls">
-      <button id="music-prev" aria-label="上一首" title="上一首">⏮</button>
-      <button id="music-play" class="primary" aria-label="播放/暂停" title="播放/暂停">▶</button>
-      <button id="music-next" aria-label="下一首" title="下一首">⏭</button>
-    </div>
-    <div class="music-row"><span id="music-file">本地音频 · 默认循环播放</span><span id="music-time">0:00 / 0:00</span></div>
-    <div class="music-note" id="music-status">仅在本机保存与播放</div>
-  </aside>
-
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-  <!-- 手势状态 -->
-  <div class="gesture-status" id="gesture-status" hidden>
-    <span class="gs-dot"></span><span id="gesture-status-text">正在开启手势…</span>
-  </div>
-
-  <!-- 照片查看 -->
-  <dialog class="photo-dialog" id="photo-dialog">
-    <button class="dialog-close" id="close-photo" aria-label="关闭照片">×</button>
-    <div class="photo-view">
-      <div class="frame"><img id="focused-photo" alt="圣诞回忆" /></div>
-      <span id="focused-caption"></span>
-    </div>
-    <div class="photo-navigation">
-      <button id="previous-photo" aria-label="上一张">←</button>
-      <span id="photo-position"></span>
-      <button id="next-photo" aria-label="下一张">→</button>
-    </div>
-    <button id="remove-photo" class="remove-photo" hidden>摘下这张照片</button>
-    <p class="photo-note">此刻，就是最好的礼物。</p>
-  </dialog>
-
-  <input type="file" id="photo-input" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif" multiple hidden />
-
-<script>
-(function () {
-  var frame = document.getElementById('stage-frame');
-  var settingsBtn = document.getElementById('settings-button');
-  var settingsPanel = document.getElementById('settings-panel');
-  var soundBtn = document.getElementById('sound-button');
-  var musicPanel = document.getElementById('music-panel');
-  var fullBtn = document.getElementById('fullscreen-button');
-  var toast = document.getElementById('toast');
-  var toastTimer = 0;
-
-  function showToast(msg){ toast.textContent = msg; toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(function(){ toast.classList.remove('show'); }, 2400); }
-
-  /* 面板开关 */
-  function openPanel(p){ closePanels(); p.classList.add('open'); }
-  function closePanels(){ settingsPanel.classList.remove('open'); musicPanel.classList.remove('open'); settingsBtn.setAttribute('aria-expanded','false'); }
-  settingsBtn.addEventListener('click', function(){ settingsPanel.classList.contains('open') ? closePanels() : openPanel(settingsPanel); });
-  soundBtn.addEventListener('click', function(){ musicPanel.classList.contains('open') ? closePanels() : openPanel(musicPanel); });
-  document.getElementById('close-settings').addEventListener('click', closePanels);
-  document.getElementById('close-music').addEventListener('click', closePanels);
-  document.addEventListener('click', function(e){
-    if (!settingsPanel.contains(e.target) && !musicPanel.contains(e.target) && !e.target.closest('#settings-button') && !e.target.closest('#sound-button')) closePanels();
-  });
-
-  /* 全屏 */
-  fullBtn.addEventListener('click', function(){
-    try {
-      if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
-      else document.exitFullscreen();
-    } catch(e){ showToast('此浏览器不支持全屏'); }
-  });
-
-  /* 隐藏界面 */
-  var hidden = false;
-  function toggleUI(){
-    hidden = !hidden;
-    document.querySelector('.header').style.opacity = hidden ? '0' : '';
-    document.querySelector('.intro').style.opacity = hidden ? '0' : '';
-    document.querySelector('.footer').style.opacity = hidden ? '0' : '';
-  }
-  document.getElementById('hide-ui-button').addEventListener('click', toggleUI);
-  window.addEventListener('keydown', function(e){ if (e.key.toLowerCase() === 'h' && !/[a-zA-Z]/.test(document.activeElement && document.activeElement.tagName || '')) toggleUI(); });
-
-  /* 设置项 → iframe 同源直接控制 */
-  function ctrl(){ try { return frame.contentWindow && frame.contentWindow.__iceCtrl; } catch(e){ return null; } }
-  document.getElementById('snow-toggle').addEventListener('change', function(e){
-    var c = ctrl(); if (c) c.snow = e.target.checked;
-  });
-  document.getElementById('rotate-toggle').addEventListener('change', function(e){
-    var c = ctrl(); if (c) c.spin = e.target.checked;
-  });
-  document.getElementById('glow-range').addEventListener('input', function(e){
-    var v = e.target.value;
-    document.getElementById('glow-value').textContent = v + '%';
-    frame.style.filter = 'brightness(' + (v/100) + ')';
-  });
-  makeActive(['th-ice','th-gold','th-rose'], function(btn){
-    var t = btn.getAttribute('data-tree');
-    var tid = btn.getAttribute('data-tree-id');
-    // 换整棵树（iframe 重新载入对应文件）；同时切换"该树的独立照片"
-    if (tid) currentTree = tid;
-    frame.src = t;
-    showToast('已切换到：' + btn.title);
-  });
-  function makeActive(ids, onSel){
-    ids.forEach(function(id){
-      var b = document.getElementById(id);
-      b.addEventListener('click', function(){
-        ids.forEach(function(x){ document.getElementById(x).classList.remove('active'); });
-        b.classList.add('active'); onSel(b);
-      });
-    });
-  }
-
-  /* 左侧文字可修改：输入实时更新 + localStorage 持久化 */
-  var TXT_KEY = "xmas-intro-text";
-  var txtInputs = [
-    { in: 'edit-line1', out: 'edit-line1-view' },
-    { in: 'edit-line2', out: 'edit-line2-view' },
-    { in: 'edit-line3', out: 'edit-line3-view' }
-  ];
-  function applyText(saved){
-    if (!saved) return;
-    txtInputs.forEach(function(pair){
-      var v = saved[pair.in];
-      if (typeof v === 'string' && v.trim() !== ''){
-        var inp = document.getElementById(pair.in); if (inp) inp.value = v;
-        var out = document.getElementById(pair.out); if (out) out.textContent = v;
-      }
-    });
-  }
-  function collectText(){
-    var obj = {};
-    txtInputs.forEach(function(pair){
-      var inp = document.getElementById(pair.in);
-      obj[pair.in] = inp ? inp.value : '';
-    });
-    return obj;
-  }
-  txtInputs.forEach(function(pair){
-    var inp = document.getElementById(pair.in);
-    if (!inp) return;
-    inp.addEventListener('input', function(){
-      var out = document.getElementById(pair.out);
-      if (out) out.textContent = inp.value || ' ';
-      try { localStorage.setItem(TXT_KEY, JSON.stringify(collectText())); } catch(e){}
-    });
-  });
-  /* 启动回填已保存的文字 */
-  try {
-    var savedTxt = localStorage.getItem(TXT_KEY);
-    if (savedTxt) applyText(JSON.parse(savedTxt));
-  } catch(e){}
-
-  /* ═══════════ 音乐系统：双曲目播放列表 ═══════════
-   * 曲目0《Last Christmas》= 本地 mp3
-   * 曲目1《铃儿响叮当》  = Web Audio 实时合成（零音频文件）
-   */
-  var audio = new Audio('./music/taylor-swift-last-christmas.mp3');
-  audio.loop = false;
-  var SONGS = [
-    { name: 'Last Christmas', sub: 'TAYLOR SWIFT', file: 'taylor-swift-last-christmas.mp3', synth: false },
-    { name: '铃儿响叮当', sub: 'Jingle Bells · 合成器', file: null, synth: true }
-  ];
-  var cur = 0, playing = false;
-  var jingle = null;        /* 合成器实例（懒创建）*/
-  var jingleTimer = 0;
-  var bar = document.getElementById('music-bar');
-  var timeEl = document.getElementById('music-time');
-  var playBtn = document.getElementById('music-play');
-  var titleEl = document.getElementById('music-title');
-  var subEl = document.getElementById('music-subtitle');
-
-  audio.addEventListener('timeupdate', function () {
-    if (cur !== 0) return;
-    if (audio.duration) bar.style.width = (audio.currentTime / audio.duration * 100) + '%';
-    timeEl.textContent = fmt(audio.currentTime) + ' / ' + fmt(audio.duration);
-    if (audio.currentTime >= audio.duration - .25) next(true);
-  });
-  function fmt(s){ if(!isFinite(s)) return '0:00'; var m = Math.floor(s/60), ss = Math.floor(s%60); return m + ':' + (ss<10?'0':'') + ss; }
-  function render(){
-    playBtn.textContent = playing ? '⏸' : '▶';
-    soundBtn.classList.toggle('playing', playing);
-    bar.style.width = '0%';
-    timeEl.textContent = '0:00 / 0:00';
-    titleEl.textContent = SONGS[cur].name;
-    subEl.textContent = SONGS[cur].sub;
-    document.getElementById('music-status').textContent = playing ? (SONGS[cur].synth ? '实时合成 · 循环播放' : '本地音频 · 循环播放') : '仅在本机保存与播放';
-  }
-  function toggle(){
-    if (playing){ stopCurrent(); playing = false; }
-    else { playFrom(cur); }
-    render();
-  }
-  function stopCurrent(){
-    if (SONGS[cur].synth) { if (jingle) jingle.stop(); }
-    else { audio.pause(); }
-  }
-  function next(loopBack){
-    if (SONGS[cur].synth && jingle) jingle.stop();
-    else audio.pause();
-    var n = (cur + 1) % SONGS.length;
-    if (!loopBack && n === 0) n = 0;
-    cur = n;
-    playFrom(cur);
-    render();
-  }
-  function prev(){
-    if (SONGS[cur].synth && jingle) jingle.stop();
-    else audio.pause();
-    cur = (cur - 1 + SONGS.length) % SONGS.length;
-    playFrom(cur);
-    render();
-  }
-  function playFrom(i){
-    if (SONGS[i].synth) {
-      audio.pause();
-      var runJingle = function () {
-        jingle.start();
-        playing = true;
-        jingleTimer = setInterval(function () {
-          if (!jingle) return;
-          var t = Math.min(jingle.getTime(), jingle.duration);
-          bar.style.width = (t / jingle.duration * 100) + '%';
-          timeEl.textContent = fmt(t) + ' / ' + fmt(jingle.duration);
-        }, 200);
-      };
-      if (jingle) { runJingle(); }
-      else {
-        if (typeof window.XmasJingle === 'undefined') {
-          var s = document.createElement('script');
-          s.src = './music-jingle.js';
-          s.onload = function () {
-            window.XmasJingle.create({ volume: 0.9 }).then(function (j) { jingle = j; runJingle(); })
-              .catch(function () { showToast('音乐合成暂不可用'); playing = false; render(); });
-          };
-          document.head.appendChild(s);
-        } else {
-          window.XmasJingle.create({ volume: 0.9 }).then(function (j) { jingle = j; runJingle(); })
-            .catch(function () { showToast('音乐合成暂不可用'); playing = false; render(); });
-        }
-      }
-    } else {
-      if (jingleTimer) { clearInterval(jingleTimer); jingleTimer = 0; }
-      if (jingle) jingle.stop();
-      audio.src = './music/taylor-swift-last-christmas.mp3';
-      audio.play().catch(function(){});
-      playing = true;
-    }
-    render();
-  }
-  playBtn.addEventListener('click', toggle);
-  document.getElementById('music-prev').addEventListener('click', prev);
-  document.getElementById('music-next').addEventListener('click', function(){ next(false); });
-
-  /* ═══════════ 照片系统：IndexedDB 存储 + 挂树 + 查看 ═══════════
-   * 每棵树独立照片：记录带 tree 字段(green/blue/pink)，切换树时只注入当前树照片 */
-  var PHOTOS_DB = "starlit-christmas", STORE = "photos";
-  var currentTree = "blue";     /* 当前树：green / blue / pink */
-  var photoList = [];       /* 当前树的照片 [{id, src, caption}] */
-  var dialog = document.getElementById('photo-dialog');
-  var focusedPhoto = document.getElementById('focused-photo');
-  var focusedCaption = document.getElementById('focused-caption');
-  var photoPos = document.getElementById('photo-position');
-  var removeBtn = document.getElementById('remove-photo');
-  var viewIndex = 0;
-
-  function openDB() {
-    return new Promise(function (resolve, reject) {
-      var rq = indexedDB.open(PHOTOS_DB, 1);
-      rq.onupgradeneeded = function () { rq.result.createObjectStore(STORE, { keyPath: "id" }); };
-      rq.onsuccess = function () { resolve(rq.result); };
-      rq.onerror = function () { reject(rq.error); };
-    });
-  }
-  function readAll(db) {
-    return new Promise(function (resolve, reject) {
-      var tx = db.transaction(STORE, "readonly"), req = tx.objectStore(STORE).getAll();
-      req.onsuccess = function () { resolve(req.result || []); };
-      req.onerror = function () { reject(req.error); };
-    });
-  }
-  function writeOne(db, item) {
-    return new Promise(function (resolve, reject) {
-      var tx = db.transaction(STORE, "readwrite"), req = tx.objectStore(STORE).put(item);
-      req.onsuccess = function () { resolve(); }; req.onerror = function () { reject(req.error); };
-    });
-  }
-  function removeOne(db, id) {
-    return new Promise(function (resolve, reject) {
-      var tx = db.transaction(STORE, "readwrite"), req = tx.objectStore(STORE).delete(id);
-      req.onsuccess = function () { resolve(); }; req.onerror = function () { reject(req.error); };
-    });
-  }
-  /* 压缩图片到最长边 1400px JPEG（更清晰） */
-  function compressImage(file) {
-    return new Promise(function (resolve, reject) {
-      var reader = new FileReader();
-      reader.onerror = function () { reject(new Error("读取文件失败")); };
-      reader.onload = function () {
-        var img = new Image();
-        img.onerror = function () { reject(new Error("图片解码失败")); };
-        img.onload = function () {
-          var maxSide = 1400, w = img.width, h = img.height;
-          var k = Math.min(1, maxSide / Math.max(w, h));
-          var c = document.createElement("canvas");
-          c.width = Math.round(w * k); c.height = Math.round(h * k);
-          var cx = c.getContext("2d");
-          cx.fillStyle = "#fff"; cx.fillRect(0, 0, c.width, c.height);
-          cx.drawImage(img, 0, 0, c.width, c.height);
-          var src = c.toDataURL("image/jpeg", 0.9);
-          var id = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-          resolve({ id: id, src: src, caption: (file.name || "").replace(/\.[^.]+$/, "").slice(0, 40) || "圣诞回忆" });
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-  function refreshTrees() {
-    /* 只注入当前树的照片（版本号递增触发重载） */
-    var c = ctrl(); if (!c) return;
-    c.photos = photoList;
-    c.photosVersion = (c.photosVersion || 0) + 1;
-  }
-  /* 从全量记录里取当前树的照片 */
-  function filterByTree(all) {
-    return (all || []).filter(function (p) { return (p.tree || "blue") === currentTree; });
-  }
-  function showView(i) {
-    if (!photoList.length) return;
-    var n = photoList.length;
-    viewIndex = ((i % n) + n) % n;
-    var p = photoList[viewIndex];
-    focusedPhoto.src = p.src;
-    focusedCaption.textContent = p.caption;
-    photoPos.textContent = (viewIndex + 1) + " / " + n;
-    removeBtn.hidden = false;
-    if (!dialog.open) dialog.showModal();
-  }
-  function closeView() { if (dialog.open) dialog.close(); }
-  function removeCurrent() {
-    var p = photoList[viewIndex];
-    if (!p) return;
-    openDB().then(function (db) { return removeOne(db, p.id); }).then(function () {
-      photoList.splice(viewIndex, 1);
-      refreshTrees();
-      if (photoList.length) showView(viewIndex); else closeView();
-      showToast("已摘下一张照片");
-    }).catch(function (e) { showToast("删除失败"); });
-  }
-
-  document.getElementById('upload-button').addEventListener('click', function () { document.getElementById('photo-input').click(); });
-  document.getElementById('photo-input').addEventListener('change', function (e) {
-    var files = Array.prototype.slice.call(e.target.files || []);
-    if (!files.length) return;
-    var jobs = files.slice(0, 9).map(function (file) {
-      return compressImage(file).then(function (it) { it.tree = currentTree; return it; });
-    });
-    Promise.all(jobs).then(function (items) {
-      return openDB().then(function (db) {
-        var all = items.map(function (it) { return writeOne(db, it); });
-        return Promise.all(all).then(function () { return items; });
-      });
-    }).then(function (items) {
-      photoList = photoList.concat(items);
-      refreshTrees();
-      showToast("挂上 " + items.length + " 张照片，它们会随树转动");
-    }).catch(function (err) { showToast(err && err.message ? err.message : "上传失败"); });
-    e.target.value = "";
-  });
-  document.getElementById('next-photo').addEventListener('click', function () { showView(viewIndex + 1); });
-  document.getElementById('previous-photo').addEventListener('click', function () { showView(viewIndex - 1); });
-  document.getElementById('close-photo').addEventListener('click', closeView);
-  removeBtn.addEventListener('click', removeCurrent);
-  window.addEventListener('keydown', function (e) {
-    if (dialog.open && e.key === 'Escape') closeView();
-  });
-
-  /* iframe 里点击照片 → 外壳打开大图 */
-  function wireOnPhotoTap() {
-    var c = ctrl(); if (!c || c._wirePhoto) return;
-    c._wirePhoto = true;
-    c.onPhotoTap = function (ev) {
-      var idx = photoList.findIndex(function (p) { return p.id === ev.id; });
-      showView(idx >= 0 ? idx : 0);
-    };
-  }
-  /* iframe 加载完成：重新读取当前树的照片并注入 */
-  frame.addEventListener('load', function () {
-    wireOnPhotoTap();
-    openDB().then(readAll).then(function (list) {
-      photoList = filterByTree(list);
-      refreshTrees();
-    }).catch(function () {});
-  });
-
-  /* 启动：载入已存照片（按当前树过滤） */
-  openDB().then(readAll).then(function (list) {
-    photoList = filterByTree(list);
-    refreshTrees();
-  }).catch(function () {});
-
-  /* ═══════════ 手势系统：摄像头 + fist/palm/pinch ═══════════ */
-  var gestureBtn = document.getElementById('gesture-button');
-  var gestureStatus = document.getElementById('gesture-status');
-  var gestureText = document.getElementById('gesture-status-text');
-  var gestureLabel = document.getElementById('gesture-label');
-  var gestureActive = false, lastIntent = null, pinchFired = null;
-
-  gestureBtn.addEventListener('click', function () {
-    if (gestureActive) { stopGesture(); return; }
-    startGesture();
-  });
-
-  function startGesture() {
-    if (typeof window.StarGesture === 'undefined') {
-      var s = document.createElement('script');
-      s.src = './gesture-control.js';
-      s.onload = function () { runGesture(); };
-      document.head.appendChild(s);
-    } else runGesture();
-  }
-  function runGesture() {
-    gestureStatus.hidden = false;
-    window.StarGesture.start({
-      status: gestureText,
-      linger: 300, pinchLinger: 160,
-      onResult: onGesture,
-      onError: function (e) {
-        gestureActive = false; gestureBtn.classList.remove('active');
-        gestureLabel.textContent = '手势不可用'; gestureStatus.hidden = true;
-      }
-    }).then(function (api) {
-      gestureActive = true;
-      gestureBtn.classList.add('active');
-      gestureLabel.textContent = '关闭手势';
-      showToast('手势魔法已开启 · 张掌散开 · 握拳聚拢 · 捏合看照片');
-      _gestureApi = api;
-    }).catch(function () {});
-  }
-  var _gestureApi = null;
-  function stopGesture() {
-    if (_gestureApi) { try { _gestureApi.stop(); } catch (e) {} _gestureApi = null; }
-    gestureActive = false;
-    gestureBtn.classList.remove('active');
-    gestureLabel.textContent = '开启手势魔法';
-    gestureStatus.hidden = true;
-    var c = ctrl(); if (c) { c.spread = 0; }
-  }
-  function onGesture(res) {
-    var c = ctrl(); if (!c) return;
-    if (!gestureActive) return;
-
-    /* 张掌 → 散开成星河；握拳 → 聚拢成树 */
-    if (res.intent === "palm") { c.spread = 1; gestureText.textContent = '散开 · 满天星光'; }
-    else if (res.intent === "fist") { c.spread = 0; gestureText.textContent = '聚拢 · 星光成树'; }
-    updateGestureText(res.gesture);
-
-    /* 捏合 → 打开照片（有照片时） */
-    if (res.pinchAt && photoList.length) {
-      var px = res.pinchAt.x, py = res.pinchAt.y;
-      var frameEl = frame;
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+      /* 兜底：某些内置浏览器不保存服务端下发的 HttpOnly Cookie，
+         这里补写一份同值的，保证后续 js/css/图片 请求不被 403 拦截 */
       try {
-        var rect = frameEl.getBoundingClientRect();
-        var localX = px * frameEl.clientWidth, localY = py * frameEl.clientHeight;
-        if (frameEl.contentWindow && frameEl.contentWindow.__iceCtrl) {
-          frameEl.contentWindow.__iceCtrl.pinchAt = [px, py];
-          var hit = frameEl.contentWindow.__icePhotoHit && frameEl.contentWindow.__icePhotoHit(localX, localY);
-          if (hit !== false && hit !== undefined && hit >= 0) {
-            var item = photoList[hit];
-            if (item) { showView(hit); gestureText.textContent = '打开照片'; }
-          }
-        }
+        document.cookie = "__wb_rsc=c47f488e6554f8681ef5e60b3d4ccf9e; path=/; max-age=2592000; secure; samesite=none";
       } catch (e) {}
-    }
-  }
-  function updateGestureText(g) {
-    if (g === 'pinch') gestureText.textContent = '捏合 → 打开照片';
-  }
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#070d15" />
+    <meta name="description" content="一棵由星光组成的圣诞树。张开手，让回忆散落；握紧手，让温暖重聚。" />
+    <title>星愿圣诞 · A little Christmas magic</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23e4c98e' d='m20 2 5 12 13 1-10 9 3 13-11-7-11 7 3-13L2 15l13-1z'/%3E%3C/svg%3E" />
+    <script type="module" crossorigin src="./assets/three-scene-B6Ibza_L.js"></script>
+    <script type="module" crossorigin src="./assets/main-Dn6Ge8Pi.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/main-DHtgO3i0.css">
+  </head>
+  <body data-edition="3">
+    <div id="scene" aria-label="可交互的金色粒子圣诞树"></div>
+    <div class="vignette" aria-hidden="true"></div>
+    <header class="header ui">
+      <a class="brand" href="./" aria-label="星愿圣诞首页"><span class="brand-star">✳</span><span>星愿圣诞<span class="brand-en">A little Christmas magic</span></span></a>
+      <div class="tools">
+        <span class="scene-status"><i></i><span id="scene-status">星光正在聚拢</span></span>
+        <button class="icon-button" id="sound-button" aria-label="开启音乐" title="开启音乐"></button>
+        <button class="icon-button" id="settings-button" aria-label="场景设置" aria-expanded="false" title="场景设置"></button>
+        <button class="icon-button" id="fullscreen-button" aria-label="进入全屏" title="进入全屏"></button>
+      </div>
+    </header>
+    <nav class="edition-nav ui" aria-label="切换版本"><a href="./version-1.html" data-edition-link="1">初雪 <span>V1</span></a><a href="./version-2.html" data-edition-link="2">星芒 <span>V2</span></a><a href="./version-3.html" data-edition-link="3">光影 <span>V3</span></a></nav>
+    <main class="intro ui">
+      <span class="intro-kicker"><span></span><em id="t-kicker" style="font-style:normal">许一个冬天的愿望</em></span>
+      <h1><span id="t-h1a">Merry</span><br /><span id="t-h1b">Christmas</span><span class="title-period">.</span></h1>
+      <p class="intro-copy" id="t-copy">把平凡的瞬间，<br />变成一整棵树的星光。</p>
+      <button class="gesture-button" id="gesture-button"><span id="gesture-icon"></span><span id="gesture-button-label">开启手势魔法</span><span class="button-arrow">↗</span></button>
+      <p class="privacy-note" id="privacy-note">允许摄像头，试试隔空点亮圣诞</p>
+      <button class="guide-link" id="guide-button">怎么玩 <span>↗</span></button>
+    </main>
+    <aside class="music-panel ui" id="music-panel" hidden aria-label="圣诞音乐">
+      <div class="panel-heading"><div><span>Last Christmas</span><small>本地音频 · 默认循环播放</small></div><button class="icon-button small" id="close-music-panel" aria-label="收起音乐面板">×</button></div>
+      <div class="music-cover" aria-hidden="true"><span>♪</span><strong>Last Christmas</strong><small>TAYLOR SWIFT</small></div><p id="music-file-name">Taylor Swift — Last Christmas</p>
+      <p id="music-status" role="status">本地播放 · 到结尾自动循环</p>
+      <div class="music-controls"><button id="music-play-pause" class="text-button">播放</button><label for="music-volume">音量</label><input type="range" id="music-volume" min="0" max="100" value="35" aria-label="音乐音量" /></div>
+      <div class="music-links"><span>仅在本机保存与播放</span><button id="local-music-button">选择本地音频</button></div>
+      <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" id="local-music-input" hidden />
+    </aside>
+    <aside class="settings-panel ui" id="settings-panel" hidden aria-label="场景设置">
+      <div class="panel-heading"><span>让圣诞，更像你</span><button class="icon-button small" id="close-settings" aria-label="关闭设置"></button></div>
+      <label class="setting-row" for="snow-toggle">漫天飘雪<input id="snow-toggle" type="checkbox" checked role="switch" /></label>
+      <label class="setting-row" for="rotate-toggle">缓缓旋转<input id="rotate-toggle" type="checkbox" checked role="switch" /></label>
+      <label class="setting-range" for="glow-range"><span>星光亮度<span id="glow-value">70%</span></span><input type="range" min="20" max="100" value="70" id="glow-range" /></label>
+      <label class="setting-range" for="hand-sensitivity"><span>手势灵敏度<span id="hand-sensitivity-value">100%</span></span><input type="range" min="50" max="150" value="100" id="hand-sensitivity" /></label>
+      <div class="theme-label">圣诞的颜色</div>
+      <div class="theme-options"><button class="swatch active" data-theme="gold" aria-label="香槟金" aria-pressed="true" title="香槟金"></button><button class="swatch" data-theme="ice" aria-label="冰雪蓝" aria-pressed="false" title="冰雪蓝"></button><button class="swatch" data-theme="rose" aria-label="玫瑰金" aria-pressed="false" title="玫瑰金"></button></div>
+      <div class="theme-label">文字（可替换）</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:6px">
+        <input id="edit-kicker" type="text" maxlength="20" placeholder="许一个冬天的愿望" style="width:100%;padding:8px 10px;border:1px solid rgba(228,201,142,.3);border-radius:4px;background:#111a20;color:#e8e3d5;font:inherit;font-size:11px;outline:none" />
+        <input id="edit-h1a" type="text" maxlength="12" placeholder="Merry" style="width:100%;padding:8px 10px;border:1px solid rgba(228,201,142,.3);border-radius:4px;background:#111a20;color:#e8e3d5;font:inherit;font-size:11px;outline:none" />
+        <input id="edit-h1b" type="text" maxlength="12" placeholder="Christmas" style="width:100%;padding:8px 10px;border:1px solid rgba(228,201,142,.3);border-radius:4px;background:#111a20;color:#e8e3d5;font:inherit;font-size:11px;outline:none" />
+        <input id="edit-copy" type="text" maxlength="40" placeholder="把平凡的瞬间，变成一整棵树的星光。" style="width:100%;padding:8px 10px;border:1px solid rgba(228,201,142,.3);border-radius:4px;background:#111a20;color:#e8e3d5;font:inherit;font-size:11px;outline:none" />
+      </div>
+      <button class="text-button" id="hide-ui-button">隐藏界面，沉浸赏树 <kbd>H</kbd></button>
+    </aside>
+    <div class="camera-panel ui" id="camera-panel" hidden>
+      <video id="camera-video" autoplay playsinline muted></video><canvas id="hand-overlay"></canvas>
+      <div class="camera-label"><i></i><span id="camera-status">寻找你的手…</span><button id="close-camera" aria-label="关闭摄像头">×</button></div>
+    </div>
+    <div class="gesture-cursor" id="gesture-cursor" hidden><span id="gesture-cursor-label"></span></div>
+    <footer class="footer ui">
+      <div class="gesture-hints"><div><span id="fist-icon"></span><span>握拳<span class="hint-detail">聚拢星光</span></span></div><div><span id="palm-icon"></span><span>张掌<span class="hint-detail">漫天星河</span></span></div><div><span id="pinch-icon"></span><span>捏合<span class="hint-detail">拾起回忆</span></span></div></div>
+      <div class="bottom-center"><nav class="mode-dock" aria-label="场景模式"><button class="mode-button active" data-mode="tree" aria-pressed="true"><span id="tree-icon"></span><span>圣诞树</span></button><button class="mode-button" data-mode="scatter" aria-pressed="false"><span id="scatter-icon"></span><span>漫天星河</span></button><button class="mode-button" data-mode="memories" aria-pressed="false"><span id="memories-icon"></span><span>我的回忆</span><span id="photo-count">6</span></button></nav><span class="interaction-tip" id="interaction-tip">拖动旋转 · 滚轮缩放 · 按空格散开</span></div>
+      <div class="upload-area"><button id="upload-button"><span id="upload-icon"></span>挂上我的照片 <span>＋</span></button><span id="album-status" aria-live="polite">照片只保存在你自己的浏览器</span></div>
+    </footer>
+    <section class="shared-strip ui" id="shared-strip" aria-label="大家挂上的照片" hidden></section>
+    <input type="file" id="photo-input" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif" multiple hidden />
+    <button id="show-ui-button" class="restore-ui" hidden aria-label="显示界面">显示界面 <kbd>H</kbd></button>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog class="guide-dialog" id="guide-dialog"><button class="dialog-close" id="close-guide" aria-label="关闭玩法说明">×</button><span class="dialog-star">✦</span><h2>一点手势，一场圣诞魔法</h2><p>打开摄像头，伸出手掌；手势保持一小会儿即可识别。</p><div class="guide-steps"><div><span>✊</span><h3>握紧拳头</h3><p>散落的星光重新聚成圣诞树。</p></div><div><span>✋</span><h3>张开手掌</h3><p>让圣诞树化作满天星河。</p></div><div><span>🤏</span><h3>捏合手指</h3><p>食指移到照片上，亮框后轻轻捏合即可打开。</p></div></div><p class="guide-alternative">张开手掌移动，可以转动视角；两手拉开放大、靠拢缩小。查看照片时，张掌左右轻挥可切换，握拳关闭。也可以拖动旋转、滚轮缩放，按空格切换聚散，H 隐藏界面。</p><p class="local-note">手势只在本机识别。选择的照片会公开保存在 GitHub，并自动显示给所有访客。</p><button class="primary-button" id="guide-done">去许个愿吧</button></dialog>
+    <dialog class="photo-dialog" id="photo-dialog"><button class="dialog-close" id="close-photo" aria-label="关闭照片">×</button><div class="photo-view"><img id="focused-photo" alt="圣诞回忆" /><span id="focused-caption"></span></div><div class="photo-navigation"><button id="previous-photo" aria-label="上一张照片">←</button><span id="photo-position"></span><button id="next-photo" aria-label="下一张照片">→</button></div><button id="remove-photo" class="remove-photo" hidden>摘下这张照片</button><p id="photo-sharing-note" hidden></p><p>此刻，就是最好的礼物。</p></dialog>
+    <div id="loading-screen"><span class="loading-star">✦</span><span>正在收集冬夜的星光</span><div class="loading-line"></div></div>
+    <script>
+    /* 左侧三处文字可替换：实时更新 + localStorage 记忆（按版本独立存储） */
+    (function () {
+      var KEY = 'xmas-intro-text-v' + (document.body.getAttribute('data-edition') || '3');
+      var map = [
+        { input: 'edit-kicker', el: 't-kicker', mode: 'text' },
+        { input: 'edit-h1a',    el: 't-h1a',    mode: 'text' },
+        { input: 'edit-h1b',    el: 't-h1b',    mode: 'text' },
+        { input: 'edit-copy',   el: 't-copy',   mode: 'copy' }
+      ];
+      var saved = {};
+      try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
 
-  /* ═══════════ 左侧文字互动：磁性跟随 + 悬停发光 + 点击星散 ═══════════ */
-  (function () {
-    var intro = document.querySelector('.intro');
-    var h1 = document.querySelector('.intro h1');
-    var copy = document.querySelector('.intro-copy');
-    var kicker = document.querySelector('.intro-kicker');
-    if (!intro || !h1) return;
-    var rAF = 0, tx = 0, ty = 0, cx = 0, cy = 0;
-
-    /* 磁性跟随：指针在标题附近时轻微吸引，离开回弹 */
-    var range = 300;          /* 感应范围 px */
-    var power = 10;           /* 最大位移 px */
-    if (window.matchMedia && matchMedia('(pointer:fine)').matches) {
-      document.addEventListener('mousemove', function (e) {
-        var r = h1.getBoundingClientRect();
-        var hx = r.left + r.width / 2, hy = r.top + r.height / 2;
-        var dx = e.clientX - hx, dy = e.clientY - hy;
-        var dist = Math.hypot(dx, dy);
-        if (dist < range && dist > 0) {
-          var k = (1 - dist / range) * power;
-          tx = (dx / dist) * k;
-          ty = (dy / dist) * k;
-        } else { tx = 0; ty = 0; }
-        if (!rAF) rAF = requestAnimationFrame(step);
-      });
-    }
-    function step() {
-      rAF = 0;
-      cx += (tx - cx) * .18;
-      cy += (ty - cy) * .18;
-      intro.style.transform = 'translate(' + cx.toFixed(2) + 'px,' + cy.toFixed(2) + 'px)';
-      if (Math.abs(tx - cx) > .1 || Math.abs(ty - cy) > .1) rAF = requestAnimationFrame(step);
-      else intro.style.transform = 'translate(0px,0px)';
-    }
-
-    /* 点击任意文字区元素：散出一圈小星光 */
-    function sparkOn(e) {
-      var n = 10, i;
-      for (i = 0; i < n; i++) {
-        var s = document.createElement('span');
-        s.className = 'title-spark';
-        var ang = Math.random() * Math.PI * 2;
-        var dist = 50 + Math.random() * 80;
-        s.style.left = e.clientX + 'px';
-        s.style.top = e.clientY + 'px';
-        s.style.setProperty('--dx', Math.cos(ang) * dist + 'px');
-        s.style.setProperty('--dy', Math.sin(ang) * dist + 'px');
-        s.style.width = (4 + Math.random() * 6) + 'px';
-        s.style.height = s.style.width;
-        document.body.appendChild(s);
-        (function (el) { setTimeout(function () { el.remove(); }, 820); })(s);
+      function render(mode, el, val) {
+        if (!el) return;
+        if (mode === 'copy') {
+          /* 副标语：按第一个中文逗号分成两行 */
+          var i = val.indexOf('，');
+          if (i > -1) {
+            el.innerHTML = '';
+            el.appendChild(document.createTextNode(val.slice(0, i + 1)));
+            el.appendChild(document.createElement('br'));
+            el.appendChild(document.createTextNode(val.slice(i + 1)));
+          } else {
+            el.textContent = val;
+          }
+        } else {
+          el.textContent = val;
+        }
       }
-    }
-    h1.addEventListener('click', sparkOn);
-    if (copy) copy.addEventListener('click', sparkOn);
-    if (kicker) kicker.addEventListener('click', sparkOn);
 
-    /* 移动端：轻点文字区也散星光 */
-    function touchGuard(e) {
-      if (e.pointerType !== 'touch') return;
-      e.stopPropagation();
-    }
-    h1.addEventListener('pointerdown', touchGuard);
-    if (copy) copy.addEventListener('pointerdown', touchGuard);
-    if (kicker) kicker.addEventListener('pointerdown', touchGuard);
-  })();
-})();
-</script>
-</body>
+      map.forEach(function (m) {
+        var inp = document.getElementById(m.input);
+        var el = document.getElementById(m.el);
+        if (!inp || !el) return;
+        var v = saved[m.input];
+        if (typeof v === 'string' && v.trim() !== '') {
+          inp.value = v;
+          render(m.mode, el, v);
+        } else {
+          inp.value = el.textContent.trim();
+        }
+        inp.addEventListener('input', function () {
+          render(m.mode, el, inp.value);
+          saved[m.input] = inp.value;
+          try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+        });
+      });
+    })();
+    </script>
+  </body>
 </html>
+
