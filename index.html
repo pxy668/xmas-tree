@@ -26,6 +26,11 @@
     font-family:"Songti SC","Noto Serif SC","PingFang SC",Georgia,serif;
   }
   #stage-frame{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:#050d17}
+  /* 最开始的版本：隐藏外层壳 UI，由 iframe 内 version-3 自带完整交互接管
+     （V1~V4 版本导航 / 三色切换 / 照片上传 / 手势 / 音乐） */
+  body > .header, body > .intro, body > .footer, body > .vignette,
+  #settings-panel, #music-panel, #gesture-status, #gesture-button,
+  #upload-button, .interaction-tip, #photo-dialog { display:none !important; }
   .vignette{position:fixed;inset:0;pointer-events:none;z-index:5;
     background:radial-gradient(ellipse at 62% 45%,transparent 35%,rgba(3,8,12,.55) 100%)}
 
@@ -233,22 +238,17 @@
 </style>
 </head>
 <body>
-  <iframe id="stage-frame" src="./v4/ice.html" title="冰晶圣诞树" allow="autoplay; fullscreen"></iframe>
+  <iframe id="stage-frame" src="./version-3.html" title="星愿圣诞 · 金色光影" allow="autoplay; fullscreen"></iframe>
+  <!-- 最开始的版本：外层壳 UI 用 CSS 隐藏（保留 DOM 供 JS 引用不报错），
+       使用 version-3 自带完整交互（V1~V4 版本导航 / 三色切换 / 照片 / 手势 / 音乐）-->
   <div class="vignette" aria-hidden="true"></div>
 
   <header class="header">
     <a class="brand" href="./" aria-label="星愿圣诞首页"><span class="brand-star">✳</span><span>星愿圣诞<small>A little Christmas magic</small></span></a>
     <div class="tools">
-      <a class="gold-link" href="./version-3.html">✦ 金色圣诞 <span>▶</span></a>
-      <button class="icon-button" id="sound-button" aria-label="开启音乐" title="开启音乐">
-        <svg viewBox="0 0 24 24"><path d="M4 10v4h4l6 5V5L8 10H4z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>
-      </button>
-      <button class="icon-button" id="settings-button" aria-label="场景设置" aria-expanded="false" title="场景设置">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M19.1 4.9 17 7m-10 10-2.1 2.1"/></svg>
-      </button>
-      <button class="icon-button" id="fullscreen-button" aria-label="进入全屏" title="进入全屏">
-        <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
-      </button>
+      <button class="icon-button" id="sound-button" aria-label="开启音乐" title="开启音乐"></button>
+      <button class="icon-button" id="settings-button" aria-label="场景设置" aria-expanded="false" title="场景设置"></button>
+      <button class="icon-button" id="fullscreen-button" aria-label="进入全屏" title="进入全屏"></button>
     </div>
   </header>
 
