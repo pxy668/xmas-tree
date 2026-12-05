@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex, follow" />
+<meta name="theme-color" content="#070d15" />
+<title>这一页的星光散了 · 星愿圣诞</title>
+<style>
+  :root { --gold: #e4c98e; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 38%, #12202c 0%, #070d15 62%, #050a10 100%);
+    color: #e6e0cf; font-family: "Songti SC", "Noto Serif SC", "Microsoft YaHei", serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 45%, transparent 40%, rgba(3,7,11,.7) 100%);
+  }
+  .wrap { position: relative; z-index: 1; text-align: center; padding: 0 24px; max-width: 520px; }
+  .star {
+    display: block; font-size: 26px; color: var(--gold); margin-bottom: 22px;
+    filter: drop-shadow(0 0 20px rgba(228,201,142,.55));
+    animation: pulse 3s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:.45;transform:scale(.94)} 50%{opacity:1;transform:scale(1.05)} }
+  .code { margin: 0 0 10px; font-size: 11px; letter-spacing: .42em; color: rgba(228,201,142,.55); }
+  h1 { margin: 0 0 14px; font-size: 26px; font-weight: 400; letter-spacing: .06em; color: #f2ead6; }
+  .sub { margin: 0 0 30px; font-size: 13px; line-height: 2; color: rgba(190,183,163,.72); }
+  .btn {
+    display: inline-flex; align-items: center; gap: 9px;
+    padding: 12px 26px; border-radius: 999px; text-decoration: none;
+    border: 1px solid rgba(228,201,142,.42); color: #f6edd7;
+    font-size: 12.5px; letter-spacing: .16em;
+    background: rgba(228,201,142,.06); transition: background .3s, border-color .3s, transform .3s;
+  }
+  .btn:hover { background: rgba(228,201,142,.14); border-color: rgba(228,201,142,.8); }
+  .btn:active { transform: scale(.98); }
+  .hint { margin: 20px 0 0; font-size: 10.5px; letter-spacing: .2em; color: rgba(150,168,170,.5); }
+  @media (max-width: 420px) {
+    h1 { font-size: 22px; }
+    .sub { font-size: 12.5px; }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <span class="star">✦</span>
+    <p class="code">4 0 4</p>
+    <h1>这一页的星光散了</h1>
+    <p class="sub">旧链接里的这个页面已经搬走，<br />树还在原来的地方。</p>
+    <a class="btn" href="/xmas-tree/">回到圣诞树 <span>↗</span></a>
+    <p class="hint">5 秒后自动回去</p>
+  </div>
+  <script>
+    /* 只对真 404 生效；给旧链接一点时间让用户看到提示，再自动回首页 */
+    setTimeout(function () { location.replace('/xmas-tree/'); }, 5000);
+  </script>
+</body>
+</html>
