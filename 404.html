@@ -39,6 +39,10 @@
   }
   .btn:hover { background: rgba(228,201,142,.14); border-color: rgba(228,201,142,.8); }
   .btn:active { transform: scale(.98); }
+  .path { margin: 22px 0 0; padding: 7px 12px; border-radius: 6px; word-break: break-all;
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10px; letter-spacing: .02em;
+    color: rgba(158,176,180,.7); background: rgba(255,255,255,.035);
+    border: 1px solid rgba(228,201,142,.12); }
   .hint { margin: 20px 0 0; font-size: 10.5px; letter-spacing: .2em; color: rgba(150,168,170,.5); }
   @media (max-width: 420px) {
     h1 { font-size: 22px; }
@@ -53,11 +57,13 @@
     <h1>这一页的星光散了</h1>
     <p class="sub">旧链接里的这个页面已经搬走，<br />树还在原来的地方。</p>
     <a class="btn" href="/xmas-tree/">回到圣诞树 <span>↗</span></a>
-    <p class="hint">5 秒后自动回去</p>
+    <p class="path"><span id="p404">/</span></p>
+    <p class="hint">7 秒后自动回去</p>
   </div>
   <script>
     /* 只对真 404 生效；给旧链接一点时间让用户看到提示，再自动回首页 */
-    setTimeout(function () { location.replace('/xmas-tree/'); }, 5000);
+    document.getElementById('p404').textContent = location.host + location.pathname;
+    setTimeout(function () { location.replace('/xmas-tree/'); }, 7000);
   </script>
 </body>
 </html>
